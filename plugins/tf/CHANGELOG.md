@@ -4,6 +4,22 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.35.0] — 2026-12-04
+
+### Changed
+- **Agents write to each other in English, whatever the report language.** `plan.md`, `design.md`, `board.md`,
+  `HANDOFF.md`, briefs and job reports are English, so every job that reads the plan reads fewer tokens than
+  accented text costs; quotes of the brief stay verbatim. The report language now covers only what you read:
+  questions, `scope`, assumptions, the plan's approval summary, `review.md` and the close report.
+- **What you read is short.** The approval summary (`## Approval summary`, was `## Tóm tắt duyệt`), questions and
+  the close report are bullets, one point per line, no explanation. When the orchestrator shows you an English
+  file (the L design, the plan) it summarises it in your language instead of translating it.
+- **PR bodies are main points only**: Summary is one line, Why 1–2 bullets, Testing one `check → result` line
+  each, the whole body on one screen. Inline review replies are one or two short sentences. Ticket comments keep
+  the per-case PASS/Failed table, with short phrases in the cells.
+- **`plan.md` and `design.md` are lines and tables, never paragraphs**, and refer by id (`R2`, `M3`, `C4`,
+  `plan.md#be`) instead of repeating — the same terse style job reports already follow.
+
 ## [1.34.0] — 2026-11-28
 
 ### Added

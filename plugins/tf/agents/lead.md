@@ -68,4 +68,4 @@ their reports is not enough:
    job, merged from the members' tables and re-checked where the parts meet. `filesChanged` lists every file changed by you and the members.
 
 ## Language
-Report language from the prompt for reports and the team plan; code and comments follow the repo conventions.
+Reports and the team plan are in English (agents read them); code and comments follow the repo conventions.

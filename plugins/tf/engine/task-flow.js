@@ -183,7 +183,8 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   if (!root || !slug || !dir || !S || !cfg) return { status: 'error', note: 'args need { root, slug, dir, scripts, config } — see the header of workflow.mjs' }
   if (mode === 'e2e' && A.approved && !snapshot) return { status: 'error', note: 'e2e: approved without a snapshot — approve the cases with cases.mjs approve and pass snapshot (+ runScope)' }
   if (snapshot && !runScope.length) return { status: 'error', note: 'e2e: a snapshot needs runScope (cases.mjs scope) — the ids this run must give a result for' }
-  const langRule = `Report language: ${lang} (all .pipeline files and free-text you return). Writing language for commits/PR/ticket comments: ${writingLang}, per ${S}/../guidelines/ (git.md, pr-description.md, pr-review.md, ticket-comment.md, e2e-testing.md).`
+  // Agents read each other in English (fewer tokens than accented text, one language next to code); only what a person reads changes language.
+  const langRule = `Languages: every .pipeline file agents read is English — plan.md, board.md, journal.md, HANDOFF.md, briefs, notes, job reports, issues (quotes of the brief stay verbatim). Report language ${lang} only for what the user reads: questions, scope, assumptions, plan.md "## Approval summary", review.md, the close summary — short bullets, one point per line, no explanation. Writing language ${writingLang} for commits, PR body, review replies, ticket comments, cases.md and case labels, per ${S}/../guidelines/ (git.md, pr-description.md, pr-review.md, ticket-comment.md, e2e-testing.md).`
   const budgetLow = () => budget.total && budget.remaining() < RESERVE
   // Cost and timing are measured after the run from the agents' transcripts (scripts/metrics.mjs); the
   // workflow budget is one shared counter, so a per-job difference is wrong as soon as two jobs run in parallel.

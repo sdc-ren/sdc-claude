@@ -105,7 +105,7 @@ post one.
 | Option | Works with | Effect |
 |---|---|---|
 | `--attach` | build · qc · review · e2e · demo | Before the PM starts, show a checkbox list of this workspace's artifacts and design systems; ticked items are read into `specs/` and used by the PM, devs and testers |
-| `--lang <code>` | build · qc · feedback · review · e2e | Report language for this run (`vi`, `en`, …); overrides the workspace config |
+| `--lang <code>` | build · qc · feedback · review · e2e | Report language for this run (`vi`, `en`, …): what tf tells you, not the files agents pass each other; overrides the workspace config |
 | `--approve` | build · qc | Stop after the PM writes the plan and wait for your approval (a size L task stops there anyway). You see a short summary written for you — goal, requirements in plain words, one line per repo, what is left out, risks — not the developer's task list |
 | `--assume` | build · qc · review · e2e | Run unattended: no questions about an unclear task and no design approval on a size L task — the PM assumes and lists what it assumed |
 | `--check` | feedback | Only fetch and triage the review points — no code, nothing posted |
@@ -601,7 +601,7 @@ tf reads `<workspace>/.claude/task-flow.md`. Start from [docs/config-template.md
 
 ```md
 ## Language
-- Report language: `vi`        # what tf tells you, .pipeline files
+- Report language: `vi`        # what tf tells you, in short bullets (agents write to each other in English)
 - Writing language: `vi`       # commits, PR bodies, reviews, ticket comments (PR titles stay English)
 
 ## Repos (the PM inspects every one and picks what the task touches)

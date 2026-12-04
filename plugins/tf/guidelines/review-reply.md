@@ -42,7 +42,7 @@ posted as written.
 
 ## Rules
 
-- **Inline thread → reply in that thread**, 1–3 sentences. `Fixed` names the commit sha and what changed;
+- **Inline thread → reply in that thread**, one or two short sentences. `Fixed` names the commit sha and what changed;
   `Not changed` gives the concrete reason (ticket, decision, spec, code); a question gets its answer.
   `resolve: yes` only for a fix; a disagreement or an answer stays open — the reviewer closes it.
 - **Reviews and conversation comments → the Summary**, never one comment per reviewer. One section per

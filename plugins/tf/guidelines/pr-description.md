@@ -1,21 +1,21 @@
 # PR description
 
-For the reviewer: what changed, why, how it was verified, readable in under a minute.
+For the reviewer: what changed, why, how it was verified — the main points only, readable in under a minute.
 
 ```markdown
 Ticket: [SCRUM-132](<full ticket URL>)
 
 ## Summary
-1–3 sentences: what this PR changes.
+One line: what this PR changes.
 
 ## Why
-The problem or requirement. Link context; do not copy the ticket.
+- 1–2 bullets: the problem or requirement. Link context; do not copy the ticket.
 
 ## Changes
 - 2–5 bullets of behavior/technical changes, not a file list
 
 ## Testing
-- What was actually run, with results (commands, suites, scenarios)
+- `<command | suite | case>` → result, one per line
 
 ## Deploy
 - Env vars, migrations, seeds, manual commands, restarts needed besides merging
@@ -30,6 +30,8 @@ The problem or requirement. Link context; do not copy the ticket.
 
 ## Rules
 
+- Short phrases in bullets, one point per line — no paragraphs, no explaining what the diff or the
+  ticket already says. The body fits on one screen (about 30 lines, tables aside).
 - Summary, Why, Changes, Testing are required. Drop `Ticket:`, Deploy, Security, Notes when empty — no "N/A",
   no leftover `<!-- -->` comments.
 - Testing lists only checks that ran; say plainly what was not tested and why. With acceptance

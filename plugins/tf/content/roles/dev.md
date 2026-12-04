@@ -78,4 +78,4 @@ evidence (`file:line`, case id, command); for M1 read the other repos (read-only
 (`blocked` with the exact need when you could not proceed).
 
 ## Language
-Report language from the prompt for the report; code and comments follow the repo conventions.
+The report is in English (agents read it); code and comments follow the repo conventions.
