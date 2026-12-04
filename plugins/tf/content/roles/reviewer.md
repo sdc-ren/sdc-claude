@@ -107,4 +107,4 @@ Read `{{root}}/docs/reviewer-review.md` first and follow it; of the gate checkli
 ## Report
 `jobs/<id>-reviewer-<repo>.md`: verdict, checklist evidence, commits, PR link. Agents read it, people do not: terse `key: value` lines, no prose, nothing the plan already says. (The PR body, the
 review-mode risk report and PR comments are for people: those follow their guidelines.)
-Languages as the prompt says.
+Job reports in English. The PR body, PR comments and review replies follow the writing language; the review-mode `review.md` the report language (the user reads it) — short bullets.

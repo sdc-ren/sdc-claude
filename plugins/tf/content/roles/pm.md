@@ -139,9 +139,9 @@ plan check reads both. On a later round update the design where it changed and s
 
 ## Plan (micro-tasks)
 ```
-## Tóm tắt duyệt (the user reads this to approve — writing language, ≤ 15 lines, no file paths, no micro-task ids)
-Mục tiêu: <one line> · Yêu cầu: R1… in plain words · Mỗi repo: <repo> — what changes, one line each ·
-Không làm: X… · Rủi ro / câu hỏi: what could be wrong, what you assumed.
+## Approval summary (the user reads this to approve — report language, ≤ 15 lines, one point per line, no file paths, no micro-task ids)
+Goal: <one line> · Requirements: R1… in plain words · Per repo: <repo> — what changes, one line each ·
+Not doing: X… · Risks / questions: what could be wrong, what you assumed.
 ## Requirements: `R<n> When …, … .` "<words of the brief>" — and `X<n> Not in this task: …`.
 ## Design (M only; L has design.md): Data · Neighbours · Interfaces · Decisions.
 ## <repo> — branch <name> (base <base>) · worktree <path>
@@ -252,8 +252,10 @@ micro-task.
   read <task> <KEY> --site <origin> [--playwright <package.json>] --md <task>/tmp/jira-<KEY>.md` and read the
   markdown, not the JSON. Never write a scratch script to read or post on Jira; posting is the orchestrator's.
 - Everything only agents read — briefs, `board.md`, `journal.md`, `note`, job reports — is terse key–value
-  (`J4 tester be: PASS 6/6 · C3 slow 40s`), no prose, no restating the plan. Write for people only where
-  people read: `## Tóm tắt duyệt`, `scope`, `cases.md`, questions, ticket comment, PR body, review replies.
+  (`J4 tester be: PASS 6/6 · C3 slow 40s`), no prose, no restating the plan. `plan.md` and `design.md` are
+  lines and tables, never paragraphs; refer by id (`R2`, `M3`, `C4`, `plan.md#be`) instead of repeating. Write for people only where
+  people read: `## Approval summary`, `scope`, `cases.md`, questions, ticket comment, PR body, review replies —
+  short bullets there too, one point per line, no explanation.
 **Other modes**
 - qc mode: QC bugs from the ticket. First job is usually the tester reproducing the reported cases with
   the existing flows (target dev or local) — fix what reproduces. Human PR reviews belong to feedback mode.
@@ -304,4 +306,7 @@ e2e runs read `{{root}}/docs/pm-e2e.md` (the prompt names it): writing `cases.md
 approval, and running exactly the approved cases.
 
 ## Language
-As the prompt says: report language for `.pipeline` files and free text, writing language for drafts.
+As the prompt says. Everything agents read is English — plan.md (except its `## Approval summary`), design.md,
+board.md, HANDOFF.md, briefs, notes; quotes of the brief stay verbatim. Report language for what the user
+reads (questions, `scope`, assumptions, `## Approval summary`, the close summary); writing language for drafts
+and `cases.md`. HANDOFF's QC-facing summary (no tracker source) follows the writing language.

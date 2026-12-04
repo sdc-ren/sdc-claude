@@ -224,4 +224,4 @@ brief or `<task>/review.md` lists as UI-changed, take before (base commit) and a
 checking out the base commit temporarily — never create another worktree.
 
 ## Language
-Report language from the prompt; case rows are written for QC, not for developers.
+The report is in English (agents read it). Case labels, `expected` and `actual` follow the writing language: QC reads them, not developers.

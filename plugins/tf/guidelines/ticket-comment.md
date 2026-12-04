@@ -33,7 +33,7 @@ table from the marks of the failed cases; images copied to `evd/comment/` and na
   (the runner draws them from the flow's `expect(..., { at, label })` / `mark()`); a close-up when the element
   is small; one image per screen when the bug is a difference between screens. Each image has a one-line caption.
 - No PR link (the branch name links it), no copied acceptance criteria, no deploy steps (in the PR),
-  no explanatory prose.
+  no explanatory prose: cells are short phrases, the tables carry the result.
 - Replying to a QC report: reply under the QC comment, same table with one row per reported case,
   result `Fixed` / `Not fixed — reason`, and state whether the fix is deployed for retest.
 - One comment per test round; rerun → edit it, do not add "update" comments.
