@@ -2,13 +2,13 @@
 
 # tf — task-flow
 
-**A PM-led agent team for Claude Code: plan the task, build it, test it end to end, ship a ready PR — from a ticket, any link, or plain words. Plus clickable client demos straight from a design canvas.**
+**A PM-led agent team for Claude Code: plan the task, build it, test it end to end, ship a ready PR — from a ticket, any link, or plain words.**
 
 [![Changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-2ea44f)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs/en/plugins/install.md)
 
-`/tf:build` · `/tf:qc` · `/tf:address-review` · `/tf:review` · `/tf:e2e` · `/tf:demo` · `/tf:digest`
+`/tf:build` · `/tf:qc` · `/tf:address-review` · `/tf:review` · `/tf:e2e`
 
 </div>
 
@@ -81,8 +81,8 @@ Ten commands. Everything after the input is optional.
 | Local file | `./docs/spec.md` | read directly |
 
 The first issue key or tracker link names the task folder; without one the folder is named after your words
-(`.pipeline/them-nut-xuat-excel-trang/`), or after the first link. `--name` on `/tf:demo` (or a later round
-with the same words) reuses it. Only a tracker source gets a ticket-comment draft — there is nowhere else to
+(`.pipeline/them-nut-xuat-excel-trang/`), or after the first link. A later round with the same words (or `--name`)
+reuses it. Only a tracker source gets a ticket-comment draft — there is nowhere else to
 post one.
 
 | Command | Use it to |
@@ -92,8 +92,6 @@ post one.
 | [`/tf:address-review`](#tfaddress-review) | Check and answer the team's review on the PRs tf pushed |
 | [`/tf:review`](#tfreview) | Review a teammate's PR by reading the code (static, no e2e, no code changes) |
 | [`/tf:e2e`](#tfe2e) | Run e2e only, or the regression suite |
-| [`/tf:demo`](#tfdemo) | Turn a design canvas into a clickable demo for a client — no repo, no PR |
-| [`/tf:digest`](#tfdigest) | Read your Zalo group chats for a day (or since last time) and get what was decided, what is open, what needs you |
 | [`/tf:init`](#tfinit) | Set a workspace up, or connect one that has its own setup: config, knowledge maps, code index |
 | [`/tf:status`](#tfstatus) | See what tasks hold; check the machine |
 | [`/tf:servers`](#tfservers) | See the dev servers tasks run and stop the ones you pick |
@@ -104,13 +102,13 @@ post one.
 
 | Option | Works with | Effect |
 |---|---|---|
-| `--attach` | build · qc · review · e2e · demo | Before the PM starts, show a checkbox list of this workspace's artifacts and design systems; ticked items are read into `specs/` and used by the PM, devs and testers |
+| `--attach` | build · qc · review · e2e | Before the PM starts, show a checkbox list of this workspace's artifacts and design systems; ticked items are read into `specs/` and used by the PM, devs and testers |
 | `--lang <code>` | build · qc · feedback · review · e2e | Report language for this run (`vi`, `en`, …): what tf tells you, not the files agents pass each other; overrides the workspace config |
 | `--approve` | build · qc | Stop after the PM writes the plan and wait for your approval (a size L task stops there anyway). You see a short summary written for you — goal, requirements in plain words, one line per repo, what is left out, risks — not the developer's task list |
 | `--assume` | build · qc · review · e2e | Run unattended: no questions about an unclear task and no design approval on a size L task — the PM assumes and lists what it assumed |
 | `--check` | feedback | Only fetch and triage the review points — no code, nothing posted |
 | `--draft` | build · qc | Allow a draft PR. Without it every PR is opened ready, and agents never choose draft |
-| pasted `https://claude.ai/artifact/…` | build · qc · review · e2e · demo | Attach that artifact directly (same as ticking it) |
+| pasted `https://claude.ai/artifact/…` | build · qc · review · e2e | Attach that artifact directly (same as ticking it) |
 
 You can also pick artifacts with the **Artifacts (n)** band above the chat input before sending the command
 (see [Attaching artifacts](#attaching-artifacts-and-design-systems)).
@@ -237,73 +235,6 @@ E2E only, no code changes. You approve the test cases before anything runs:
 /tf:e2e PROJ-123 --cases TC1,TC2
 /tf:e2e https://github.com/org/app/pull/213
 /tf:e2e --regression --target dev
-```
-
-### `/tf:demo`
-
-```
-/tf:demo <canvas link> [what to show] [--publish] [--feedback <email | form link>] [--comments] [--name <name>] [--lang <code>] [--attach]
-```
-
-A Claude **Design canvas** → a clickable demo for a client. Every screen of the canvas becomes a page that runs
-the screen's own code: buttons, tabs, toggles, form fields and the links between screens work as in the
-canvas's Play mode. No repo, no worktree, no PR, no agents — it takes a minute.
-
-- **Grouped by role.** The canvas's biggest title notes (e.g. *Kỹ thuật · App*, *Văn phòng · Web*) become
-  groups, smaller ones sections. The index has one card per role with a **Start** button, and each role has its
-  own link (`…/#ky-thuat`) to send to the people who use that role. Screens shared between roles and the links
-  between them keep working, because it is one demo.
-- **Phone and web.** Frames up to 500 px wide show in a phone frame on a computer and full screen on a phone;
-  web pages (`expand: fill`) fill the window.
-- **Checked before you see it.** Every screen is rendered once in Node with each handler pressed; a screen
-  whose code throws, a link to a screen that is not on the canvas, or a missing asset is reported.
-- **Where it runs.** Locally (`http://localhost:4173`) by default. `--publish` also publishes it as **one
-  private artifact** you can share; a later run updates the same artifact.
-- **Feedback on each screen.** Every screen has a Feedback button. In the published artifact it opens claude.ai's
-  comment box pinned to that screen; share the artifact by email at **Commenter** and the client signs in to
-  claude.ai with that email to comment. People who cannot comment (not signed in, a public link, the local demo)
-  are sent to `--feedback` instead: an email with the screen in the subject, or a form link with `{screen}` filled
-  in. `/tf:demo <canvas link> --comments` collects the comments into `demo-feedback.md`, grouped by role and screen.
-
-```
-/tf:demo https://claude.ai/artifact/J1vh43YkirYZdRj5r1sZFu
-/tf:demo https://claude.ai/artifact/J1vh43YkirYZdRj5r1sZFu cho khách xem role kỹ thuật và khách hàng --publish --feedback pm@acme.vn
-/tf:demo https://claude.ai/artifact/J1vh43YkirYZdRj5r1sZFu --comments
-```
-
-It is the canvas's screens with their sample data — no backend, nothing saved. Only words and a design system,
-no canvas yet? tf offers to draw the screens on a new canvas first. To build the real app from the same canvas:
-`/tf:build <description> <canvas link>`.
-
-### `/tf:digest`
-
-```
-/tf:digest <chat name(s) | all> [hôm nay | hôm qua | YYYY-MM-DD | DD/MM | A..B | 6h | since-last] [--photos N] [--focus "…"] [--lang <code>]
-```
-
-Too many project groups to read all day? `/tf:digest` reads the ones you name in **Zalo Web** — your own account,
-in your own Chrome (Claude in Chrome) — and writes a digest per chat: **Cần bạn** (questions and mentions waiting
-on you), **Đã chốt**, **Đang bàn**, **Việc cần làm**, ideas for later. Every point carries its time and sender so
-you can find it in Zalo.
-
-- **Exact window.** Zalo Web keeps each message's time, sender and type in the browser, so tf counts the window
-  first (`306 messages, 07:08–18:28`) and then reads exactly those — no guessing where "yesterday" starts. The
-  digest says how many were read of how many; anything not read is listed, never dropped.
-- **Noise out.** Stickers and system notices are skipped. Photos sent together are one line; the photos people
-  replied to or talked about are opened and read (`--photos`, default 6), the rest stay `[ảnh]`.
-- **Since last time.** With no time given it reads from where the last digest of that chat stopped
-  (`.pipeline/digest/state.json`).
-- **What it does not do.** It never logs in for you, never sends, reacts or types in a chat, never calls Zalo's
-  servers or decrypts anything: it reads what the page shows you. Opening a chat marks it read, as when you open
-  it. Zalo Web runs in one tab: if yours is open, tf takes over in its own tab and yours asks you to press
-  *Kích hoạt* to use it again. The messages are read into this Claude session; only the digest file is written.
-- **Your chats in the config** (optional): `## Chat sources` in `.claude/task-flow.md`,
-  `- NhatLinh: zalo g1705741417791397411 — 8fix app; client feedback on the demo`, then `/tf:digest all hôm nay`.
-
-```
-/tf:digest NhatLinh hôm nay
-/tf:digest NhatLinh hôm qua --focus "thanh toán"
-/tf:digest all
 ```
 
 ### `/tf:init`
@@ -584,7 +515,7 @@ its notes, how it runs a job). The docs write those steps as *(host: …)*.
 | Asking you | `AskUserQuestion` | questions in the reply; the run waits for your answer | the same as Codex |
 | Tool guard | hooks module (`hooks/guard.ts`) | `PreToolUse` command hook (`hooks.json`), active only in tf's jobs | the same hook file, if Copilot reads it |
 | Models | haiku / sonnet / opus per job | your Codex model; the tier sets the reasoning effort (low / medium / high) | Copilot's default, or `TF_COPILOT_MODELS` per tier |
-| `/tf:demo`, `/tf:digest`, attachments, metrics | yes | no | no |
+| Attachments, metrics | yes | no | no |
 
 Codex jobs run in Codex's workspace-write sandbox with network on, tf's state folder and the workspace repos'
 `.git` folders writable, and approvals routed to Codex's automatic reviewer (`--approve-for-me`). Extra flags

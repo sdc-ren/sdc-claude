@@ -4,6 +4,18 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.38.0] — 2026-12-05
+
+### Removed
+- **`/tf:demo` and `/tf:digest`.** Neither was part of the task flow and neither was in use. Gone with them: their
+  docs and skills, the Zalo reader (`modules/chat/zalo.mjs`, `tf zalo`), the `## Chat sources` config section and
+  their tests. Kept: the canvas tools (`canvas.mjs summary` and `export`), which an attached canvas still uses for
+  build, qc, review and e2e; the steps to download a canvas now live in `hosts/claude/docs/attach.md`. A
+  `.pipeline/digest/` folder left by an earlier version is still never cleaned up.
+
+### Fixed
+- CI now runs `tests/hygiene.mjs` (1.36.0) and `tests/rules.mjs` (1.34.0), which were never added to the workflow.
+
 ## [1.37.0] — 2026-12-05
 
 ### Changed

@@ -54,10 +54,8 @@ jobs:
         run: node --test plugins/tf/tests/platform.mjs
       - name: Task input (any link, plain words, keys)
         run: node --test plugins/tf/tests/sources.mjs
-      - name: Canvas → clickable demo
+      - name: Canvas → summary and clickable reference
         run: node --test plugins/tf/tests/canvas.mjs
-      - name: Chat digest (Zalo reader, stub page)
-        run: node --test plugins/tf/tests/digest.mjs
       - name: Review round (one answer per PR)
         run: node --test plugins/tf/tests/feedback.mjs
       - name: E2E test cases (parse, approve, status, results)
@@ -68,6 +66,10 @@ jobs:
         run: node --test plugins/tf/tests/task.mjs
       - name: Resource ledger (one holder per id, status table)
         run: node --test plugins/tf/tests/resources.mjs
+      - name: Diff hygiene (nested ternaries, untracked files, whitespace)
+        run: node --test plugins/tf/tests/hygiene.mjs
+      - name: Rules audit (workspace rules files)
+        run: node --test plugins/tf/tests/rules.mjs
       - name: Jira (markdown to comment, dry run, checks)
         run: node --test plugins/tf/tests/jira.mjs
       - name: Commit and PR naming (git.md)
