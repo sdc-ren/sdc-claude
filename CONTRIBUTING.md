@@ -21,12 +21,12 @@ agent ([plans/tf-architecture.md](plans/tf-architecture.md)); imports only point
 | `hosts/codex/` | what only Codex has: its build (`.codex-plugin/`, `hooks.json`, `skills/*/agents/openai.yaml`), host notes, the `codex exec` driver and `run.mjs` |
 | `hosts/copilot/` | GitHub Copilot CLI: host notes, the `copilot -p` driver and `run.mjs` (not tried against a real Copilot yet) |
 | `runtime/` | for hosts that run each job as a command line: the process runtime, the background runner, the guard as a command hook |
-| `hosts/claude/` | what only Claude Code has: its build, host notes, transcripts, artifacts, `doctor`, `metrics`, the `/tf:demo` and `/tf:digest` commands and their docs |
+| `hosts/claude/` | what only Claude Code has: its build, host notes, transcripts, artifacts, `doctor`, `metrics` |
 | `content/` | the shared prompts: `commands/` (one per `/tf:*` command) and `roles/` (PM, lead, dev, tester, reviewer), with `{{root}}`-style placeholders each host fills |
 | `engine/src/` | the executor as ES modules; the host gives it the runtime (run an agent, run in parallel, log) |
 | `build/` | what host builds share: the engine bundle, the placeholder renderer, write/check |
 | `cli/` | `tf <command>`: one entry point for every module's command line |
-| `modules/<domain>/` | the Node helpers the agents call, one folder per domain (task, resources, worktree, env, browser, e2e, review, vcs, tracker, chat, design) |
+| `modules/<domain>/` | the Node helpers the agents call, one folder per domain (task, resources, worktree, env, browser, e2e, review, vcs, tracker, design) |
 | `core/` | what everything shares: platform, paths, config, naming and guard rules. Names no coding agent |
 | `scripts/` | the old entry points, kept as one-line re-exports so prompts and saved commands keep working |
 | `agents/`, `skills/`, `engine/task-flow.js` | **generated** for Claude Code by `hosts/claude/build.mjs` from `content/` and `engine/src/` — edit the sources, never these |

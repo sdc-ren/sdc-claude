@@ -42,8 +42,6 @@ and opens the PR. It stops for you only when the ticket has two plausible readin
 | `/tf:address-review` | Check and answer the team's review on the PRs tf pushed |
 | `/tf:review` | Review a teammate's PR by reading the code |
 | `/tf:e2e` | Approve the test cases, then run exactly those (bugs marked on the screenshots), or the regression suite |
-| `/tf:demo` | Turn a design canvas into a clickable demo for a client |
-| `/tf:digest` | Summarise your Zalo group chats: what was decided, what is open, what needs you |
 | `/tf:init` | Set a workspace up (or connect one that has its own setup): config, knowledge maps, code index |
 | `/tf:status` | See what tasks hold; check the machine (`--doctor`) |
 | `/tf:clean` | Free the resources of finished tasks |
@@ -93,8 +91,8 @@ Start a new Codex session, then call a command with `$`: `$tf:build PROJ-123`, `
 
 On Codex every job of a run is its own `codex exec` in Codex's sandbox (workspace-write, network on, your repos'
 `.git` writable, approvals reviewed by Codex's automatic reviewer), started in the background by
-`hosts/codex/run.mjs`. Not on Codex: `/tf:demo`, `/tf:digest` and attachments (they read claude.ai artifacts or
-drive Claude in Chrome), and run metrics. More in [plugins/tf/README.md](plugins/tf/README.md#other-coding-agents).
+`hosts/codex/run.mjs`. Not on Codex: attachments (they read claude.ai artifacts) and run
+metrics. More in [plugins/tf/README.md](plugins/tf/README.md#other-coding-agents).
 
 ### GitHub Copilot (not tried yet)
 

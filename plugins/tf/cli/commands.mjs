@@ -32,7 +32,6 @@ export const COMMANDS = {
   'pr-feedback': 'modules/vcs/pr-feedback.mjs',
   // trackers, chats, designs
   jira: 'modules/tracker/jira.mjs',
-  zalo: 'modules/chat/zalo.mjs',
   canvas: 'modules/design/canvas.mjs',
   // workspace setup and knowledge maps
   init: 'modules/knowledge/init.mjs',

@@ -20,7 +20,7 @@ only those. Items from other workspaces never appear.
   desktop app). Open it and press items to pick them; they are appended as links to the next message you
   send (e.g. `/tf:build PROJ-12`), which attaches them. Same list as below, refreshed after every turn. An empty workspace shows
   `Artifacts (0)` (not hidden), with a hint on how items get there.
-- **Picker** — `--attach` on `/tf:build`, `/tf:qc`, `/tf:review`, `/tf:e2e`, `/tf:demo`: a checkbox list of the workspace's items (see "Picker" below). Works everywhere, including the
+- **Picker** — `--attach` on `/tf:build`, `/tf:qc`, `/tf:review`, `/tf:e2e`: a checkbox list of the workspace's items (see "Picker" below). Works everywhere, including the
   desktop app.
 - **`@` mention (terminal CLI)** — the plugin's MCP server `artifacts` lists the same items as resources;
   the terminal's `@` autocomplete shows them (the desktop app's `@` lists only files and sessions). A
@@ -50,8 +50,12 @@ Every picked, mentioned or pasted item counts as selected.
 names the artifact's type. Then by kind:
 
 - **Canvas** (type Design — screens on a canvas): the screens are source code, not pictures; keep them whole.
-  Download `project/` exactly as `hosts/claude/docs/demo.md` steps 2–3 do (list files, read `paths`, copy to
-  `<dir>/specs/canvas-<short-slug>/project/`, fetch missing `_blob` assets), then
+  Download `project/`: `Artifact` `action: "list"`, `scope: "files"`, `url` → keep the paths under `project/`
+  (screens `*.dc.html`, `canvas.json`, `ds/…`, images; no `project/canvas.json` → not a Design canvas, say so);
+  `Artifact` `action: "read"`, `url`, `paths` (≤ 256 per call, all of `project/`) and copy the folder it saves to
+  `<dir>/specs/canvas-<short-slug>/project/`; `node <PLUGIN>/scripts/canvas.mjs blobs <dir>/specs/canvas-<short-slug>`
+  → for each asset with `have: false`, `Artifact` `action: "read"`, `url`, `path: <id>` and copy the saved file
+  into `<dir>/specs/canvas-<short-slug>/_blob/`. Then
   `node <PLUGIN>/scripts/canvas.mjs summary <dir>/specs/canvas-<short-slug> --url <url> > <dir>/specs/canvas-<short-slug>.md`
   (groups by role, every screen with device, size and the screens it links to, the canvas's notes) and
   `node <PLUGIN>/scripts/canvas.mjs export <dir>/specs/canvas-<short-slug> <dir>/specs/canvas-<short-slug>/demo`

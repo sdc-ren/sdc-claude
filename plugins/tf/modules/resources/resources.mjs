@@ -56,7 +56,7 @@ const fileOf = (root, slug) => {
   return join(root, '.pipeline', slug, 'resources.json')
 }
 // Folders of .pipeline/ that are not tasks and must never be freed, slimmed or deleted by cleanup.
-const NOT_TASKS = new Set(['digest']) // /tf:digest keeps its checkpoint and every digest there
+const NOT_TASKS = new Set(['digest']) // left by /tf:digest (removed in 1.38.0): the user's digests, never cleaned up
 const stamp = () => new Date().toISOString()
 let logReady = false
 const say = (msg) => {
