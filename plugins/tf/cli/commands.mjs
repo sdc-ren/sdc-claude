@@ -27,6 +27,7 @@ export const COMMANDS = {
   webp: 'modules/e2e/webp.mjs',
   // review, git conventions, PR feedback
   'security-scan': 'modules/review/security-scan.mjs',
+  hygiene: 'modules/review/hygiene.mjs',
   naming: 'modules/vcs/naming.mjs',
   'pr-feedback': 'modules/vcs/pr-feedback.mjs',
   // trackers, chats, designs

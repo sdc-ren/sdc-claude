@@ -62,7 +62,7 @@ function git(wt, args) {
 }
 
 // Added lines of the change against the merge base, committed and uncommitted (untracked files included).
-function addedLines(wt, base) {
+export function addedLines(wt, base) {
   const mb = git(wt, ['merge-base', base, 'HEAD']).trim()
   const diff = git(wt, ['diff', '--unified=0', '--no-color', '--no-ext-diff', mb])
   const out = []

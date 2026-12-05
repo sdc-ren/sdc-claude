@@ -1,10 +1,10 @@
 // resources.mjs: one holder per id across the workspace, and the status table.
 // Run: node --test plugins/tf/tests/resources.mjs
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -68,4 +68,37 @@ test('due: silent for a small workspace, one line when worktrees pile up and /tf
   for (const t of ['A-1', 'A-2', 'A-3']) mkdirSync(join(root, '.worktrees', t), { recursive: true })
   mkdirSync(join(root, '.worktrees', '_pool'), { recursive: true })
   assert.match(cli('due', root).stdout, /^Cleanup due: no \/tf:clean yet — 3 task worktree folders, archive 0\.0 GB\./)
+})
+
+// reclaim judges PRs through gh; the test runs it in a child with HOME in a temp folder and PR states faked.
+function reclaimIn(root, kind, forSlug, states) {
+  const mod = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'resources.mjs')
+  const src = `const { reclaim } = await import(${JSON.stringify(pathToFileURL(mod).href)}); const s = ${JSON.stringify(states)}; ` +
+    `console.log(JSON.stringify(reclaim(${JSON.stringify(root)}, ${JSON.stringify(kind)}, ${JSON.stringify(forSlug)}, { state: (u) => s[u] || 'UNKNOWN' })))`
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'tf-home-')) } })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout.trim().split('\n').pop())
+}
+
+test('reclaim: a full pool frees one id of a task whose PRs are all merged, oldest first, and nothing else', () => {
+  const root = ws()
+  mkdirSync(join(root, '.claude'), { recursive: true })
+  writeFileSync(join(root, '.claude', 'task-flow.md'), '# config\n\n## Provisioning\n| kind | allocate | `--release` | `--stop` |\n|---|---|---|---|\n| cache | pick | `node -e 1 <n>` | — |\n')
+  const hold = (slug, id, pr) => {
+    assert.equal(cli('add', root, slug, '--kind', 'cache', '--id', id, '--release', `node -e 1 ${id}`).status, 0)
+    assert.equal(cli('add', root, slug, '--kind', 'db', '--id', `db_${slug}`, '--release', 'x').status, 0)
+    cli('prs', root, slug, pr)
+  }
+  hold('T-open', '1', 'o/r#1')
+  hold('T-old', '2', 'o/r#2')
+  hold('T-new', '3', 'o/r#3')
+  const states = { 'o/r#1': 'OPEN', 'o/r#2': 'MERGED', 'o/r#3': 'CLOSED' }
+  assert.deepEqual(reclaimIn(root, 'cache', 'T-me', states), { id: '2', from: 'T-old' })
+  const left = (slug) => JSON.parse(readFileSync(join(root, '.pipeline', slug, 'resources.json'), 'utf8')).entries.map((e) => `${e.kind} ${e.id}`)
+  assert.deepEqual(left('T-old'), ['db db_T-old'], 'only that cache entry is released; the task keeps the rest')
+  assert.deepEqual(reclaimIn(root, 'cache', 'T-me', states), { id: '3', from: 'T-new' })
+  const none = reclaimIn(root, 'cache', 'T-me', states)
+  assert.equal(none.id, undefined)
+  assert.match(none.why, /T-open: 1 PR open/, 'a task with an open PR keeps its id')
+  assert.match(reclaimIn(root, 'worktree', 'T-me', states).why, /not reclaimed/)
 })
