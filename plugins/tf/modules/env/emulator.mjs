@@ -3,7 +3,8 @@
 // read-only mode (several instances can run at once, the AVD itself is never written). Emulators
 // already running belong to someone else and are never touched.
 //
-//   start <root> <slug> --avd <name> [--sdk <path>] [--window]   prints the serial, e.g. emulator-5562
+//   start <root> <slug> --avd <name> [--sdk <path>] [--window]   prints the serial, e.g. emulator-5562; the task's
+//                                                                 own emulator when it is still up (reused, no boot)
 //   stop  <root> <slug>                                           kills only this task's emulators
 //
 // Use the serial everywhere: `adb -s <serial> …`, `maestro --device <serial> test …`.
@@ -41,6 +42,12 @@ async function start(root, slug, avd, sdk, windowed) {
   const emulator = sdkTool(sdk, 'emulator', 'emulator')
   if (!existsSync(emulator)) throw new Error(`emulator not found under ${sdk}`)
   if (!tool(emulator, ['-list-avds']).split(/\r?\n/).map((s) => s.trim()).includes(avd)) throw new Error(`AVD "${avd}" not found`)
+  // The task's emulator is still up from an earlier job of this run (it is stopped at run end): reuse it — a
+  // boot costs minutes. One it holds that no longer answers is dropped and a new one boots.
+  for (const e of load(root, slug).entries.filter((x) => x.kind === 'emulator' && SERIAL.test(x.id))) {
+    if (tool(adb, ['-s', e.id, 'shell', 'getprop', 'sys.boot_completed']).trim() === '1') return e.id
+    drop(root, slug, 'emulator', e.id)
+  }
   const port = freePort(root, adb)
   const serial = `emulator-${port}`
   add(root, slug, { kind: 'emulator', id: serial, release: `${qp(adb)} -s ${serial} emu kill 2>/dev/null || true`, when: 'run-end' })

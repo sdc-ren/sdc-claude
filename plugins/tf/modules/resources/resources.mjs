@@ -134,6 +134,12 @@ const BUILTIN = {
     plan: (e) => `serve.mjs stop ${e.id}`,
     release(e, root, slug) { if (!/^[\w.-]+$/.test(String(e.id))) return 'not a server name'; tool(process.execPath, [join(HERE, '..', 'env', 'serve.mjs'), 'stop', root, slug, e.id]); return '' },
   },
+  // An APK in tf's shared build cache (apk.mjs): other tasks reuse the same file, and `apk.mjs prune` trims the
+  // cache by size. Freeing it is dropping the entry — never deleting the file.
+  apk: {
+    plan: () => 'nothing to run: the APK stays in the shared cache (apk.mjs prune trims it)',
+    release: () => '',
+  },
 }
 BUILTIN.server.stop = BUILTIN.server.release
 function freePort(e, root, slug, justRan) {
@@ -193,7 +199,7 @@ function free(e, root, slug, { stop = false, unlisted = false, known }) {
 // Kinds whose id names something inside the task (a server name like "be"): every task has its own, so two
 // tasks holding the same id is normal. Every other kind (a cache index, a DB, a port, a path, a serial) is one
 // thing on the machine: held by one task at a time.
-const TASK_SCOPED = new Set(['server'])
+const TASK_SCOPED = new Set(['server', 'apk']) // an APK of the shared cache may be installed by several tasks
 export class HeldError extends Error {
   constructor(kind, id, by) { super(`${kind} ${id} is held by task ${by} — pick another one (resources.mjs taken <root> ${kind})`); this.kind = kind; this.id = id; this.by = by }
 }

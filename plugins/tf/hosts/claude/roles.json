@@ -16,7 +16,7 @@
     "model": "sonnet"
   },
   "tester": {
-    "tools": "Read, Write, Grep, Glob, Bash",
+    "tools": "Read, Edit, Write, Grep, Glob, Bash",
     "model": "sonnet"
   }
 }

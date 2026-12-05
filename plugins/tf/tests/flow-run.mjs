@@ -305,3 +305,30 @@ test('metrics: tester jobs side by side are one batch; only later batches are re
   assert.equal(retestsOf(jobs('pm tester pm tester tester')), 2, 'a run again after a PM turn, no fix, still counts')
   assert.equal(retestsOf(jobs('pm flows lead tester')), 0, 'writing flows is not a test')
 })
+
+test('metrics: a permission prompt and a wait between turns count as waiting, not work', async () => {
+  const { agent } = await import('../hosts/claude/metrics.mjs')
+  const at = (m) => new Date(Date.UTC(2026, 0, 1, 0, 0) + m * 60_000).toISOString()
+  const ev = [
+    { type: 'user', timestamp: at(0), message: { content: 'Job J3 · role setup · repo all\nTask T-1 · mode build · round 1' } },
+    // a Bash call with the default 2 min timeout that came back after 19 min: ~16.5 min on a prompt
+    { type: 'assistant', timestamp: at(1), message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'node serve.mjs start' } }] } },
+    { type: 'user', timestamp: at(20), message: { content: [{ type: 'tool_result', tool_use_id: 't1' }] } },
+    // 30 min with nothing running: 20 min past one turn's longest
+    { type: 'assistant', timestamp: at(50), message: { id: 'm2', content: [{ type: 'text', text: 'done' }] } },
+    // a turn sent three times before an answer came: 12 min of retries
+    { type: 'api-request', timestamp: at(51) },
+    { type: 'api-request', timestamp: at(57) },
+    { type: 'api-request', timestamp: at(63) },
+    { type: 'assistant', timestamp: at(64), message: { id: 'm3', content: [{ type: 'text', text: 'ok' }] } },
+  ]
+  const dir = mkdtempSync(join(tmpdir(), 'tf-met-'))
+  const f = join(dir, 'agent.jsonl')
+  writeFileSync(f, ev.map((e) => JSON.stringify(e)).join('\n'))
+  const a = agent(f, { description: 'J3 setup:all' })
+  assert.equal(a.waitMin, 48.5)
+  assert.equal(a.min, 15.5, 'working time is the wall time less the waits')
+  assert.equal(a.toolMin, 2.5)
+  assert.equal(a.modelMin, 13)
+  assert.equal(a.slowest[0].waitSec, 990)
+})

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // tf: what a run really cost — measured from the transcripts Claude Code keeps for every workflow agent
 // (~/.claude/projects/<workspace>/<session>/subagents/workflows/wf_*/agent-*.jsonl), not estimated by the
-// engine. Per job: wall time, time waiting on tools vs. model time, turns, tool calls, tokens, slowest
-// commands. Per run: wall time, minutes per role, PM turns, dev/tester job counts, re-tests.
+// engine. Per job: working time (wall time less waits on a person or on API retries, shown apart as waitMin), time waiting on tools vs. model time, turns, tool calls, tokens, slowest
+// commands. Per run: wall time, minutes per role, PM turns, dev/tester job counts, re-tests, and (qc, feedback)
+// where the reported problems came from (`reported`).
 //
 //   node metrics.mjs <root> <slug> [--last | --run wf_<id>] [--json]   runs of one task (all rounds); writes
 //                                                                    <task>/metrics.json unless --json
@@ -22,6 +23,18 @@ const ROLES = ['pm', 'plan', 'setup', 'lead', 'dev', 'flows', 'tester', 'reviewe
 // newline) — the word inside an echo, a comment or a file being written does not count.
 const BY_HAND = /(?:^|[;&|(\n])\s*(?:nohup\b|(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:dev|start)\b|p?kill\s+[-\w$])/
 const min = (ms) => Math.round(ms / 6000) / 10
+// Time an agent spent waiting, not working: a permission prompt keeps a tool call open, and a
+// question or an approval keeps the agent between turns. Neither shows as such in the transcript, so:
+// - a foreground Bash call cannot run past its timeout (default 2 min) — time beyond it, plus a grace, was a prompt;
+//   file tools finish in seconds, so past 2 min they waited too;
+// - one model turn does not take more than MODEL_GAP — a longer gap with no tool running was a wait;
+// - a turn the API had to send again (an `api-request` entry after another one, no answer between) waited for
+//   the whole gap before the retry: overload, rate limit or a dropped stream.
+const MODEL_GAP = 10 * 60_000
+function capOf(name, i) {
+  if (name === 'Bash') return i.run_in_background ? 0 : (Number(i.timeout) || 120_000) + 30_000
+  return /^(Read|Edit|MultiEdit|Write|Grep|Glob|NotebookEdit)$/.test(name) ? 120_000 : 0
+}
 const k = (n) => Math.round(n / 1000)
 const ls = (d) => { try { return readdirSync(d) } catch { return [] } }
 const json = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return d } }
@@ -37,19 +50,27 @@ function label(desc) {
 
 // One agent transcript → its numbers. Assistant messages are stored once per content block, so usage is
 // counted once per message id.
-function agent(file, meta) {
+export function agent(file, meta) {
   const seenCalls = new Set()
   const a = { ...label(meta.description || ''), label: meta.description || '', turns: 0, tools: 0, byHand: 0, out: 0, fresh: 0, cacheRead: 0, peak: 0, model: '' }
   const pending = new Map()
   const seen = new Set()
   const calls = []
-  let t0 = 0, t1 = 0, head = ''
+  let t0 = 0, t1 = 0, head = '', prev = 0, waitMs = 0, toolWait = 0, asked = false
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (!line) continue
     let e
     try { e = JSON.parse(line) } catch { continue }
     const t = e.timestamp ? Date.parse(e.timestamp) : 0
-    if (t) { t0 ||= t; t1 = t }
+    if (t) {
+      if (prev && !pending.size) {
+        if (e.type === 'api-request' && asked) waitMs += t - prev // a retry: nothing came back since the last request
+        else if (t - prev > MODEL_GAP) waitMs += t - prev - MODEL_GAP
+      }
+      if (e.type === 'api-request') asked = true
+      else if (e.type === 'assistant' || e.type === 'user') asked = false
+      t0 ||= t; t1 = t; prev = Math.max(prev, t)
+    }
     const m = e.message || {}
     if (e.type === 'user' && typeof m.content === 'string' && head.length < 20_000) head += m.content
     const content = Array.isArray(m.content) ? m.content : []
@@ -60,11 +81,14 @@ function agent(file, meta) {
         a.tools++
         const i = c.input || {}
         if (c.name === 'Bash' && BY_HAND.test(String(i.command || '')) && !/serve\.mjs/.test(i.command)) a.byHand++
-        pending.set(c.id, { t, name: c.name, what: redact(String(i.command || i.file_path || i.query || '').replace(/\s+/g, ' ')).slice(0, 160) })
+        pending.set(c.id, { t, name: c.name, cap: capOf(c.name, i), what: redact(String(i.command || i.file_path || i.query || '').replace(/\s+/g, ' ')).slice(0, 160) })
       } else if (c.type === 'tool_result' && pending.has(c.tool_use_id)) {
         const p = pending.get(c.tool_use_id)
         pending.delete(c.tool_use_id)
-        calls.push({ sec: Math.round((t - p.t) / 1000), tool: p.name, what: p.what })
+        const ms = t - p.t
+        const over = p.cap && ms > p.cap ? ms - p.cap : 0
+        toolWait += over
+        calls.push({ sec: Math.round(ms / 1000), ...(over ? { waitSec: Math.round(over / 1000) } : {}), tool: p.name, what: p.what })
       }
     }
     if (e.type === 'assistant' && m.id && !seen.has(m.id)) {
@@ -85,9 +109,11 @@ function agent(file, meta) {
   if (a.role === 'tester' && /Brief:\s*FLOWS\b/.test(head)) a.role = 'flows' // writes flows next to the dev; not a test
   if (!['lead', 'dev', 'tester', 'flows'].includes(a.role)) a.byHand = 0
   const toolMs = Math.min(t1 - t0, calls.reduce((s, c) => s + c.sec * 1000, 0))
+  const wait = Math.min(t1 - t0, waitMs + toolWait)
+  // `min` is the time the job worked: its wall time less the waits (`waitMin`, shown apart).
   return {
     ...a, start: new Date(t0).toISOString(), end: new Date(t1).toISOString(), _t0: t0, _t1: t1,
-    min: min(t1 - t0), toolMin: min(toolMs), modelMin: min(t1 - t0 - toolMs),
+    min: min(t1 - t0 - wait), waitMin: min(wait), toolMin: min(Math.max(0, toolMs - toolWait)), modelMin: min(Math.max(0, t1 - t0 - toolMs - waitMs)),
     slowest: calls.sort((x, y) => y.sec - x.sec).slice(0, 3).filter((c) => c.sec >= 20),
     _slug: ctx ? ctx[1] : '', _mode: ctx ? ctx[2] : '', _round: ctx ? Number(ctx[3]) : 0, _scripts: scripts,
   }
@@ -134,11 +160,13 @@ function run(wfDir) {
   agents.sort((x, y) => x._t0 - y._t0)
   const start = agents[0]._t0
   const end = Math.max(...agents.map((a) => a._t1))
-  // The PM's size, from the workflow journal (the last PM result that names one).
-  let size = ''
+  // The PM's size, from the workflow journal (the last PM result that names one), and at close (qc, feedback)
+  // where the reported problems came from.
+  let size = '', reported = null
   for (const line of (existsSync(join(wfDir, 'journal.jsonl')) ? readFileSync(join(wfDir, 'journal.jsonl'), 'utf8') : '').split('\n')) {
     const s = line.includes('"size"') && json2(line)
     if (s && s.result && s.result.size) size = s.result.size
+    if (s && s.result && s.result.close && s.result.close.reported) reported = s.result.close.reported
   }
   const byRole = {}
   for (const r of ROLES) {
@@ -150,8 +178,9 @@ function run(wfDir) {
   return {
     run: baseName(wfDir), slug: first._slug, mode: first._mode, round: first._round, version: versionOf(first._scripts, end), size,
     start: new Date(start).toISOString(), end: new Date(end).toISOString(), wallMin: min(end - start),
-    agentMin: Math.round(sum('min') * 10) / 10, agents: agents.length, pmTurns: count('pm'),
+    agentMin: Math.round(sum('min') * 10) / 10, waitMin: Math.round(sum('waitMin') * 10) / 10, agents: agents.length, pmTurns: count('pm'),
     devJobs: new Set(agents.filter((a) => a.role === 'lead' || a.role === 'dev').map((a) => a.id.replace(/[a-cm]$/, ''))).size, devMembers: agents.filter((a) => /^J\d+[a-c]$/.test(a.id)).length, testerJobs: count('tester'), retests: retestsOf(agents), serversByHand: sum('byHand'), byRole,
+    ...(reported ? { reported } : {}),
     tokens: { outK: k(sum('out')), freshInK: k(sum('fresh')), cacheReadM: Math.round(sum('cacheRead') / 1e5) / 10 },
     jobs: agents.map(({ _t0, _t1, _slug, _mode, _round, _scripts, label: _l, out, fresh, cacheRead, peak, ...a }) => ({
       ...a, outK: k(out), freshInK: k(fresh), cacheReadM: Math.round(cacheRead / 1e4) / 100, peakK: k(peak),
@@ -195,10 +224,10 @@ function printRuns(runs) {
   }
 }
 function printJobs(r) {
-  console.log(`\n${r.run} · ${r.slug} ${r.mode} r${r.round} · tf ${r.version} · size ${r.size || '-'} · wall ${r.wallMin} min · agent-min ${r.agentMin}`)
+  console.log(`\n${r.run} · ${r.slug} ${r.mode} r${r.round} · tf ${r.version} · size ${r.size || '-'} · wall ${r.wallMin} min · agent-min ${r.agentMin}${r.waitMin ? ` · waiting ${r.waitMin} min` : ''}${r.reported ? ` · reported: ${Object.entries(r.reported).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''}`)
   for (const j of r.jobs) {
-    console.log(`  ${j.start.slice(11, 16)} ${pad(j.id, 6)}${pad(j.role, 9)}${pad(j.repo, 5)}${pad(j.model, 12)}${pad(`${j.min}m`, 7)}tools ${pad(`${j.toolMin}m`, 7)}model ${pad(`${j.modelMin}m`, 7)}turns ${pad(j.turns, 4)}out ${pad(`${j.outK}k`, 6)}peak ${j.peakK}k`)
-    for (const c of j.slowest) console.log(`        ${pad(`${c.sec}s`, 6)}${c.tool}: ${c.what.slice(0, 110)}`)
+    console.log(`  ${j.start.slice(11, 16)} ${pad(j.id, 6)}${pad(j.role, 9)}${pad(j.repo, 5)}${pad(j.model, 12)}${pad(`${j.min}m`, 7)}${j.waitMin ? `wait ${pad(`${j.waitMin}m`, 7)}` : ''}tools ${pad(`${j.toolMin}m`, 7)}model ${pad(`${j.modelMin}m`, 7)}turns ${pad(j.turns, 4)}out ${pad(`${j.outK}k`, 6)}peak ${j.peakK}k`)
+    for (const c of j.slowest) console.log(`        ${pad(`${c.sec}s`, 6)}${c.waitSec ? `(${c.waitSec}s waiting) ` : ''}${c.tool}: ${c.what.slice(0, 110)}`)
   }
 }
 
