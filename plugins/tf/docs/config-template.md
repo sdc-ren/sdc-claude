@@ -59,7 +59,7 @@ No row for a repo → its test script from the repo `CLAUDE.md` / package file w
 - Refresh: when needed   (or: before a run)
 - Diff: <optional: a contract-diff command with <SLUG>>
 - Topics: <optional: comma-separated words the ledger is sliced by; default: the repos' domain folders>
-- Ledger: `knowledge/pipeline/` (findings, decisions, env-recipes, review-lessons — hand-kept)
+- Ledger: `knowledge/pipeline/` (findings, decisions, env-recipes, review-lessons — hand-kept, English: agents read them)
 - Code index: codegraph
 - API prefix: <optional: the prefix routes and calls may differ by, e.g. /api/v1>
 - API clients: <optional: names of your own API call helpers tf should read, e.g. apiFetch, http>

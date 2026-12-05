@@ -174,11 +174,14 @@ e2e only: `<PLUGIN>/docs/orchestrator-e2e.md` (the approved-cases gate, the fast
 **Knowledge notes** (config `## Knowledge` `Ledger`, the hand-kept notes; you are their only writer): a new
 finding, a decision the user took, an env recipe this run verified → one row or line in the matching file, in the
 form the file already uses (a table: same columns; a list: one `- ` line), then `Generate --only ledger` when `C`
-names tf's generator. `C` `## Close-out` has its own ledger rule → that rule instead.
+names tf's generator. `C` `## Close-out` has its own ledger rule → that rule instead. Either way the line is English
+(agents read it; quotes stay verbatim); a file you add to that still has lines in another language is rewritten in
+English in the same edit, meaning kept.
 
 **Review lessons** (config `Review lessons` file): when this round answered human review points rated
-P0–P2 (or a reviewer BLOCK), add one generalized rule per new pattern to that file (≤ 60 lines total,
-merge duplicates, keep the source tag, lead with the category tag of the triage `M` column: `[M4]`). Devs and
+P0–P2 (or a reviewer BLOCK), add one generalized rule per new pattern to that file, in English (≤ 60 lines
+total, older lines in another language rewritten in English, merge duplicates, keep the source tag, lead with
+the category tag of the triage `M` column: `[M4]`). Devs and
 reviewers read it before every job. In the report: a point with `M` = `new` → propose a category row for
 `guidelines/review-standard.md`; a lesson whose source tags now name 3 tickets → propose it as a check under its
 category there; points rated against a `## Team agreements` line (or a test-policy `discuss`) in 2 rounds
