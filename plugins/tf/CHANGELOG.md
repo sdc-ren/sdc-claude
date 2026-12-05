@@ -4,6 +4,13 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.35.1] — 2026-12-05
+
+### Changed
+- **Knowledge notes and review lessons are English too.** The orchestrator writes `knowledge/pipeline/` lines and
+  `review-lessons.md` rules in English (quotes verbatim); a file it adds to that still holds lines in another
+  language is rewritten in English in the same edit.
+
 ## [1.35.0] — 2026-12-04
 
 ### Changed
