@@ -42,6 +42,13 @@ test('a tester that only reads the flow library cannot edit it', () => {
   expect(refuse(parseJob('Job J3 · role tester · repo be\nFLOW LIBRARY: you are the only job in this group that may edit /r/.pipeline/_lib; other testers import it.\n', 'tf:tester')!, 'Write', { file_path: '/r/.pipeline/_lib/auth.mjs' })).toBe('')
 })
 
+test('a tester edits its flows, never repo code in a task worktree', () => {
+  const job = parseJob('Job J5 · role tester · repo fe\n', 'tf:tester')!
+  expect(refuse(job, 'Edit', { file_path: '/r/.pipeline/T-1/flows/C3.mjs' })).toBe('')
+  expect(refuse(job, 'Edit', { file_path: '/r/.worktrees/T-1/frontend/src/a.vue' })).toContain('never edits repo code')
+  expect(refuse(job, 'Write', { file_path: 'C:\\r\\.worktrees\\T-1\\backend\\x.ts' })).toContain('never edits repo code')
+})
+
 test('Windows paths: either separator, any case', () => {
   const wt = 'C:\\Users\\me\\ws\\.worktrees\\T-1\\backend'
   const m = parseJob(`Job J2b · role dev (member of J2) · repo be\nWorktree: ${wt}\nSHARED WORKTREE: J2a. Your files (edit nothing else): src/c.ts. Their files (do not touch): src\\s.ts. Follow dev.md\n`, 'tf:dev')!

@@ -4,6 +4,33 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.37.0] — 2026-12-05
+
+### Changed
+- **The plan check finds everything in its first pass, and a re-check stays on its points.** A later run of the
+  same round (the PM revised the plan) re-checks: each earlier `PP<n>` is marked resolved, kept or open, and a new
+  point is raised only for ticket text added since, a requirement still missing, or a repo left out. Other new
+  findings go under `## Later` and do not hold the plan. One M task took three NEEDS-WORK passes (PP1–5, then
+  PP6, then PP7–10) and four runs before this.
+- **Testers edit flows with Edit and re-run only that case.** The tester role had Write but not Edit, so a
+  one-line flow fix was a python or sed patch script plus a full re-run (3–6 min each, often the slowest
+  commands of a job). The guard now refuses any tester write inside `.worktrees/`, so "never edits repo code"
+  is enforced, not just asked.
+- **One emulator per run.** `emulator.mjs start` returns the task's emulator when it is still up instead of
+  booting another, and setup and testers leave it running; the run end stops it as before.
+- **Metrics leave waiting out.** A job's minutes are its working time; `waitMin` shows apart the time spent on a
+  permission prompt (a foreground command past its timeout), between turns past 10 min, or on API retries. Two
+  jobs that looked slow were waiting: a PM turn 40 of 40 min on retries, a setup job 37 of 43 min on a prompt.
+- **qc and feedback runs record where the reported problems came from.** The PM tags each QC bug (and each P0–P2
+  review fix) `escaped`, `missedCase`, `specChange`, `env` or `notRepro` and returns the counts in
+  `close.reported`; `/tf:status --metrics` shows them, so a long QC loop tells tf misses from changed asks.
+
+### Fixed
+- **A cached APK is no longer retried at every run end.** Setup jobs registered shared-cache APKs with an
+  `rm -f` that is no recipe of the config, so every end-run logged "release … keep … not a apk recipe". `apk`
+  is now a kind tf knows: freeing it drops the entry and leaves the file to `apk.mjs prune`, and several tasks
+  may hold the same APK.
+
 ## [1.36.0] — 2026-12-05
 
 ### Added

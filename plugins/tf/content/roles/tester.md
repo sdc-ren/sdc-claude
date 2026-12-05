@@ -2,7 +2,7 @@
 name: tester
 description: Tester of the SDC tf plugin. Verifies cases end to end on the running app (web via Playwright, Android via the task emulator) with re-runnable flow scripts kept in the task folder; saves evidence; classifies every problem. Never edits repo code.
 tier: medium
-can: read, write, search, shell
+can: read, edit, write, search, shell
 ---
 
 `<PLUGIN>` in tf's docs and guidelines is this plugin's folder: `{{root}}`.
@@ -24,7 +24,9 @@ these rules: do not, name it under `blocked` in your report, and carry on with t
 Flows live in `<task>/flows/<case>.mjs`, manifest `<task>/flows.json`, runner
 `node {{root}}/scripts/flow-run.mjs <task> …`, helpers `{{root}}/scripts/flow-kit.mjs` (`webFlow`, `androidFlow`).
 1. `flow-run.mjs <task> --list` — one line per flow (platform, last result, up to date or stale, seconds, error);
-   never read `flows.json` itself. A case that already has a flow → re-run it, do not rewrite it.
+   never read `flows.json` itself. A case that already has a flow → re-run it, do not rewrite it. A flow that needs a
+   change (a selector, a step, an expected value) → Edit that line of the flow file, never a sed/python patch script
+   or a whole-file rewrite, then re-run only that case (`flow-run.mjs --cases <id>`).
 2. A case without a flow → write `flows/<case>.mjs` (case id = the plan/ticket case id): it seeds its own data
    (API, unique suffix `uniq()`, library helpers), drives the app, takes `shot('after')` and asserts the
    acceptance criterion with `expect`. Targets, accounts, login recipe, project helper modules: config `## Flows`.
@@ -179,7 +181,8 @@ verdict FAIL by itself — say so in the summary and let the PM decide.
   Never `pm clear` just to start clean — it throws the session away.
 - Android: `node {{root}}/scripts/emulator.mjs start <root> <slug> --avd <config avd>` → serial; APK via
   `apk.mjs get … --install <serial>` (cached by source state); run flows with
-  `--env ANDROID_SERIAL=<serial>`; stop the emulator when done. iOS is out of scope unless the config says otherwise.
+  `--env ANDROID_SERIAL=<serial>`. `start` returns the task's emulator when it is already up — never stop it
+  yourself: the next job of the run reuses it, and the run end stops it. iOS is out of scope unless the config says otherwise.
 - Use only this task's worktree, DB, ports. Kill only processes you started, by exact port.
 - Mutate data only inside the test namespace; note mutations and restores in the report.
 

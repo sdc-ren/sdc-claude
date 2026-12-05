@@ -281,7 +281,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
             ? `A review reads the code and runs typecheck/build only: start NO app server, NO emulator, build NO APK.\n`
             : `Start the app servers the plan needs with node ${S}/serve.mjs start ${root} ${slug} (config "## Servers"; it waits for each health check) and LEAVE THEM RUNNING — ` +
           `later jobs reuse them and the orchestrator stops them at run end. A config without "## Servers": smoke-check backend/frontend by hand, then stop what you started. ` +
-          `Emulator + APK only when the plan needs the App (stop the emulator when done).\n`)
+          `Emulator + APK only when the plan needs the App; leave the emulator running for the testers (the run end stops it).\n`)
         : '') +
       (j.role === 'tester' && !isFlows(j) && String(j.cases || '').trim()
         ? `Cases: ${j.cases} — run ONLY these (flow-run.mjs --cases ${String(j.cases).replace(/\s+/g, '')}). Do not run, re-run or repair any other saved flow, and add no smoke case.\n`
@@ -578,6 +578,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
         const pc = await run(
           `Job J0 · role reviewer · PLAN check\n${context}\n\n` +
             `Brief: PLAN (read ${S}/../docs/reviewer-plan.md first). The PM wrote ${dir}/plan.md${d.size === 'L' ? ` and ${dir}/design.md (size L: the design comes first — a missing or empty design.md is a point)` : ''} from ${dir}/ticket.md; no code exists yet. Check ${d.size === 'L' ? 'both' : 'the plan'} against the ticket and the workspace config. No git, no code edits, do not rewrite the plan.\n` +
+            `If ${planFile} already exists, an earlier run of this round checked the plan: RE-CHECK (reviewer-plan.md "Re-check") — read it before you overwrite it, judge its points, and raise a new one only for text the ticket gained since or a missing requirement / left-out repo (kinds 1–2).\n` +
             `Write your report to ${planFile} (heredoc) and append one line: node ${S}/task.mjs journal ${dir} "J0 reviewer plan: <one-line result>". Return the structured report; reportFile = that path; verdict SHIP when you found nothing, NEEDS-WORK otherwise, issues = the points (PP<n>).`,
           { label: 'J0 reviewer:plan', phase: 'PM', model, schema: REPORT, agentType: AGENT.reviewer })
         const points = (pc && pc.issues) || []

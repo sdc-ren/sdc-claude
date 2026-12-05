@@ -102,3 +102,14 @@ test('reclaim: a full pool frees one id of a task whose PRs are all merged, olde
   assert.match(none.why, /T-open: 1 PR open/, 'a task with an open PR keeps its id')
   assert.match(reclaimIn(root, 'worktree', 'T-me', states).why, /not reclaimed/)
 })
+
+test('an APK of the shared cache: two tasks may hold it, and freeing drops the entry without deleting the file', () => {
+  const root = ws()
+  const apk = join(root, 'cache', 'dev-profile-abc.apk')
+  mkdirSync(dirname(apk), { recursive: true })
+  writeFileSync(apk, 'x')
+  for (const t of ['T-1', 'T-2']) assert.equal(cli('add', root, t, '--kind', 'apk', '--id', apk, '--release', `rm -f ${apk}`, '--when', 'run-end').status, 0)
+  assert.equal(cli('end-run', root, 'T-1').status, 0, 'nothing is kept with an error')
+  assert.ok(existsSync(apk), 'the cached APK stays for other tasks')
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '.pipeline', 'T-1', 'resources.json'), 'utf8')).entries, [], 'the entry is gone, so later runs do not retry it')
+})

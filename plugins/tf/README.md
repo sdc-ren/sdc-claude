@@ -358,7 +358,7 @@ tasks hold the same id.
 | Option | Effect |
 |---|---|
 | `--doctor` | Also check this machine and workspace: Node, git, `gh` login, plugin agents and guidelines, workspace config, repos and their base branches, Playwright, the instruction files' size and references (`/tf:rules-audit`), and the config's own `## Doctor` checks (DB containers, SDKs, devices…) — with how to fix each failure. Run it once on a new machine. |
-| `--metrics [slug]` | What runs cost, measured from the agents' transcripts: one line per run (plugin version, wall time, minutes per role, jobs, re-tests, tokens). With a slug: every job of that task — minutes, time in tools vs model, slowest commands. Each run is also saved to `.pipeline/<TICKET>/metrics.json` and summarised in the run report. |
+| `--metrics [slug]` | What runs cost, measured from the agents' transcripts: one line per run (plugin version, wall time, minutes per role, jobs, re-tests, tokens). With a slug: every job of that task — working minutes, time in tools vs model, slowest commands. Minutes leave out waiting (a permission prompt, a question, API retries), shown apart as `wait`; qc and feedback runs also show where the reported problems came from (escaped, missed case, spec change, env, not reproduced). Each run is also saved to `.pipeline/<TICKET>/metrics.json` and summarised in the run report. |
 
 ### `/tf:servers`
 

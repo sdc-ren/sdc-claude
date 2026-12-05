@@ -263,6 +263,11 @@ micro-task.
 - qc mode: QC bugs from the ticket. First job is usually the tester reproducing the reported cases with
   the existing flows (target dev or local) — fix what reproduces. Human PR reviews belong to feedback mode.
 - feedback mode: the prompt names the file with its rules (`docs/pm-feedback.md`) — read it first.
+- **Where a reported problem came from** (qc: each QC bug; feedback: each `fix` point rated P0–P2). Tag it
+  in board.md and return the counts in `close.reported`, so `/tf:status --metrics` tells what tf let through
+  from what changed: `escaped` (an earlier round had a case for it that passed, or its micro-task was done
+  wrong), `missedCase` (the ticket implied it, no case covered it), `specChange` (asked for after the ticket
+  text that round worked from), `env` (data, deploy or config — not this code), `notRepro`.
 - review mode: one reviewer job (review mode), after a setup job only when the worktree is missing. Static: no
   tester, no dev, no app server. E2E of someone else's PR is `/tf:e2e`, run when the user asks for it.
 - e2e mode: tester only (plus setup if needed), and only on approved test cases — see docs/pm-e2e.md.

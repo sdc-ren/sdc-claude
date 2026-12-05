@@ -239,6 +239,7 @@ test('size L: the design and the plan go to the user before the first job', asyn
 test('plan check: points go back to the PM once and the first dispatch is not run', async () => {
   const r = await sim([oneRepo, D([J('J1', 'dev', 'be', 1)]), escalate], l => (l === 'J0 reviewer:plan' ? ok('NEEDS-WORK', { issues: ['PP1: "also on the web admin" — no fe section'] }) : std(l)))
   expect(r.ran).toEqual(['J0 reviewer:plan(opus)', 'J1 lead:be(sonnet)'])
+  expect(r.prompts['J0 reviewer:plan']).toContain('RE-CHECK')
   expect(r.pmPrompts[0]).toContain('Hard rules the executor enforces')
   expect(r.pmPrompts[1]).toContain('PP1: "also on the web admin"')
   expect(r.pmPrompts[2]).not.toContain('Plan check')

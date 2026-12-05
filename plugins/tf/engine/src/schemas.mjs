@@ -62,6 +62,11 @@ export const DISPATCH = {
         prs: { type: 'array', items: { type: 'object', properties: { repo: { type: 'string' }, url: { type: 'string' } } } },
         assumptions: { type: 'array', items: { type: 'string' } },
         findings: { type: 'array', items: { type: 'string' } },
+        reported: {
+          type: 'object',
+          description: 'qc and feedback: how many of the reported problems fall in each class (pm.md "Where a reported problem came from"); left out in other modes.',
+          properties: { escaped: { type: 'integer' }, missedCase: { type: 'integer' }, specChange: { type: 'integer' }, env: { type: 'integer' }, notRepro: { type: 'integer' } },
+        },
       },
     },
   },

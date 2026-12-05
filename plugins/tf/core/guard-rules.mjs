@@ -159,6 +159,9 @@ export function refuse(job, tool, input) {
   }
   const path = slash(input.file_path || input.notebook_path || '')
   if (!path) return ''
+  // A tester writes flows, evidence and reports in the task folder; repo code in the task worktrees is never its to change.
+  if (job.role === 'tester' && (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit' || tool === 'NotebookEdit') && path.includes('/.worktrees/'))
+    return `tf: job ${job.id} is a tester and never edits repo code (${path}). Report the problem as a case result (IB<n>) for the dev.`
   if (job.lib && (path === job.lib || path.startsWith(`${job.lib}/`)))
     return `tf: the flow library is read-only for job ${job.id} (${job.libOwner} is its writer in this group). Write the helper to <task>/flows/_new/${job.id}-<name>.mjs instead.`
   if (job.theirs.length && job.worktree && path.startsWith(`${job.worktree}/`)) {
