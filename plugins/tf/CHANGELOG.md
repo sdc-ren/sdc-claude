@@ -4,6 +4,24 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.36.0] — 2026-12-05
+
+### Added
+- **A full cache or port pool no longer blocks setup.** `resources.mjs reclaim <root> <kind> --for <slug>` frees
+  one id of that kind held by a task whose PRs are all merged or closed (oldest first, through the workspace's
+  release recipe) and prints it; the setup job runs it before reporting blocked. Only that entry is released:
+  the task keeps its folder and worktrees, and a later round of it takes a new id.
+- **`hygiene.mjs <worktree>`: the dev checks its diff before it reports.** It lists nested ternaries on added
+  JS/TS/Vue/Dart lines, untracked files (test failure dumps, temp scripts) and `git diff --check` errors. Dev and
+  lead jobs run it last and fix what is theirs, then read the diff once against the Review lessons. These were
+  the P2 points a gate most often sent back, each costing a dev → gate loop.
+
+### Changed
+- **A dev brief that asks for a git write is rejected.** The executor turns back a dispatch whose dev job brief
+  or done-when says to commit, merge, pull or rebase (e.g. "merge origin/develop"): the guard would stop that
+  job at the step. The PM brings the base in with a setup job (`git pull --no-rebase origin <base>` on a clean
+  worktree, aborting on a conflict) or leaves it to the PACKAGE reviewer.
+
 ## [1.35.1] — 2026-12-05
 
 ### Changed

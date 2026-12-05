@@ -100,6 +100,8 @@ commands that may run: write each as one backticked command with `<placeholders>
 word each). A stored command that is not one of them is kept and shown by `/tf:clean`, never run on its own.
 Allocate first, then `add`: it refuses (exit 3, `held: … by task <slug>`) an id another task already holds
 (any kind but `server`) — pick the next free one and `add` again.
+No free id left: `resources.mjs reclaim <root> <kind> --for <slug>` frees one held by a task whose PRs are all
+merged or closed (its release recipe runs) and prints it.
 | kind | allocate | `--release` | `--stop` |
 |---|---|---|---|
 | worktree | path `<root>/.worktrees/<SLUG>/<repo dir>` (from `task.mjs resolve`); reuse it if it exists; else `node pool.mjs take <root> <key> <repo> <path> --branch <branch> --base <base> --lock <lockfile>` (warm pool); else `git -C <repo> fetch origin` → `git -C <repo> worktree add -b <branch> <path> origin/<base>`; copy `.env`; deps: `node fastdeps.mjs <repo> <path> --lock <lockfile> --dirs <dirs>`, install only when it prints `cloned:false` | `git -C <repo> worktree remove --force <path>` | — |

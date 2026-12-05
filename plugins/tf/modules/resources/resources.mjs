@@ -8,6 +8,8 @@
 //   drop <root> <slug> --kind K --id ID         remove an entry without running anything
 //   prs <root> <slug> <pr-url>...               PRs whose merge frees the task
 //   taken <root> <kind>                         ids of <kind> held by any task (one per line)
+//   reclaim <root> <kind> [--for <slug>]        the pool of <kind> is full: free ONE id of it held by a task whose PRs
+//                                               are all merged or closed (oldest first) and print it; exit 1 when none
 //   end-run <root> <slug>                       run every `stop`, release + drop `run-end` entries
 //   release <root> <slug>                       release everything now (manual cleanup / verify-only)
 //   reap [--dry-run] [<root>...]                release tasks whose PRs are all merged or closed, then
@@ -405,7 +407,7 @@ export function promoteFlows(root, slug) {
 
 // Whether reap would free a task now, and why not. `d.prs` is filled from the worktree branches when the task
 // never registered its PRs (saved unless dryRun).
-function reapable(root, slug, d, dryRun) {
+function reapable(root, slug, d, dryRun, state = prState) {
   if (running(join(root, '.pipeline', slug))) return { ok: false, why: 'run in progress', states: [] }
   if (!d.prs.length) {
     const found = prsFromWorktrees(d)
@@ -413,7 +415,7 @@ function reapable(root, slug, d, dryRun) {
     d.prs = found
     if (!dryRun) save(root, slug, d)
   }
-  const states = d.prs.map(prState)
+  const states = d.prs.map(state)
   const open = states.filter((s) => s !== 'MERGED' && s !== 'CLOSED').length
   return { ok: !open, why: open ? `${open} PR open` : '', states }
 }
@@ -429,6 +431,27 @@ export function reap(rootList, dryRun = false) {
       if (releaseAll(root, slug)) archive(root, slug)
     }
   }
+}
+
+// A setup job found every id of a kind taken (all cache dbs, say). Tasks whose PRs are all merged or closed
+// often still hold theirs until someone runs /tf:clean, so free ONE of them here instead of blocking: only that
+// entry is released (its workspace recipe runs) — the task keeps its folder and worktrees, and a later round of
+// it takes a new id. Oldest holder first. Worktrees and per-task kinds are never reclaimed.
+export function reclaim(root, kind, forSlug = '', { state = prState } = {}) {
+  if (TASK_SCOPED.has(kind) || kind === 'worktree') return { why: `${kind} is not reclaimed` }
+  const held = tasks(root).filter((s) => s !== forSlug)
+    .flatMap((s) => load(root, s).entries.filter((e) => e.kind === kind).map((e) => ({ slug: s, e })))
+    .sort((a, b) => String(a.e.since || '').localeCompare(String(b.e.since || '')))
+  const why = []
+  const judged = {}
+  for (const { slug, e } of held) {
+    judged[slug] ||= reapable(root, slug, load(root, slug), false, state)
+    if (!judged[slug].ok) { why.push(`${slug}: ${judged[slug].why}`); continue }
+    say(`reclaim ${kind} ${e.id} from ${slug} (PRs ${judged[slug].states.join(',')})${forSlug ? ` for ${forSlug}` : ''}`)
+    if (releaseWhere(root, slug, (x) => x.kind === kind && String(x.id) === String(e.id))) return { id: String(e.id), from: slug }
+    why.push(`${slug}: release of ${kind} ${e.id} failed (see ${LOG})`)
+  }
+  return { why: held.length ? `no ${kind} is held by a task whose PRs are all merged or closed — ${why.join('; ')}` : `no task holds a ${kind}` }
 }
 
 // One line per task, for a person: what it holds, its PRs, whether /tf:clean frees it now, and the disk its
@@ -585,6 +608,12 @@ if (isMain(import.meta.url, 'scripts/resources.mjs')) {
     case 'drop': drop(root, slug, flags.kind, flags.id); break
     case 'prs': { const d = load(root, slug); d.prs = [...new Set([...d.prs, ...pos.slice(2)])]; save(root, slug, d); break }
     case 'taken': console.log(taken(root, slug).join('\n')); break
+    case 'reclaim': {
+      const r = reclaim(root, slug, flags.for || '')
+      if (r.id) console.log(r.id)
+      else { console.error(`nothing reclaimed: ${r.why}`); process.exitCode = 1 }
+      break
+    }
     case 'end-run': process.exitCode = endRun(root, slug) ? 0 : 1; break
     case 'promote': console.log(promoteFlows(root, slug)); break
     case 'release': process.exitCode = releaseAll(root, slug, process.argv.includes('--unlisted')) ? 0 : 1; break
@@ -623,7 +652,7 @@ if (isMain(import.meta.url, 'scripts/resources.mjs')) {
       break
     }
     default:
-      console.error('usage: resources.mjs add|drop|prs|taken|end-run|release|reap [--dry-run]|prune [--days N] [--dry-run]|archive|list|register-root …')
+      console.error('usage: resources.mjs add|drop|prs|taken|reclaim|end-run|release|reap [--dry-run]|prune [--days N] [--dry-run]|archive|list|register-root …')
       process.exitCode = 2
   }
 }

@@ -247,6 +247,9 @@ micro-task.
 - `setup` only when the task lacks resources it needs (worktree, DB, ports, emulator/APK). Reuse first.
   The app servers stay up for the whole run (`serve.mjs`, config `## Servers`): with resources already
   held, no setup job is needed just to start them — the first dev/tester job's `serve.mjs start` does it.
+- Dev and lead jobs never commit, merge, pull or rebase (the guard stops them; the executor rejects a brief
+  that asks). The branch needs the latest base → a setup job before dev (`git pull --no-rebase origin <base>`
+  on a clean worktree), or leave it to the PACKAGE reviewer (guidelines/git.md).
 - Briefs are short and point at `plan.md#<repo>` / cases instead of repeating them. Give `reads`.
 - Jira (the config's tracker line names the site and the saved session): read with `node {{root}}/scripts/jira.mjs
   read <task> <KEY> --site <origin> [--playwright <package.json>] --md <task>/tmp/jira-<KEY>.md` and read the

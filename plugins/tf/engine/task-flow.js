@@ -275,6 +275,13 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     return latest
   }
 
+  // A git write asked of a dev job: `git commit|merge|pull|rebase|push|cherry-pick`, or "merge/pull/rebase (origin/)develop|main|master|base".
+  // "no / never / do not / don't / not" just before it is a prohibition, not a step.
+  const GIT_STEP = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|merge|pull|rebase|push|cherry-pick)\b|\b(?:merge|pull|rebase)\s+(?:in\s+|from\s+)?(?:the\s+)?(?:latest\s+)?(?:origin\/)?(?:develop|main|master|base)\b/gi
+  const gitStep = (text) => {
+    for (const m of String(text).matchAll(GIT_STEP)) if (!/\b(?:no|never|not|don't|do not|without)\s*(?:run\s+|use\s+|a\s+)?$/i.test(text.slice(Math.max(0, m.index - 16), m.index))) return m[0]
+    return ''
+  }
   function checkDispatch(d) {
     if (mode === 'feedback' && flags.check) return '--check is triage only: write feedback-triage.md and return close, no jobs'
     if (mode === 'e2e' && !snapshot) return 'e2e runs only approved test cases: write cases.md (docs/pm-e2e.md) and return decision=cases — no job runs before the user approves them'
@@ -285,6 +292,9 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
       if (!ROLES[mode].includes(j.role)) return `role ${j.role} is not allowed in mode ${mode} (allowed: ${ROLES[mode].join(', ')})`
       if (seenIds.has(j.id)) return `job id ${j.id} already used — continue the numbering`
       if (j.role === 'dev' && (!j.repo || j.repo === 'all')) return `dev job ${j.id} must name one repo`
+      // The guard stops a dev job at its first git write, so a brief that asks for one wastes the whole job.
+      const step = j.role === 'dev' ? gitStep(`${j.brief || ''}\n${j.doneWhen || ''}`) : ''
+      if (step) return `dev job ${j.id} asks for a git write ("${step}") — dev and lead jobs never commit, merge, pull or rebase (the guard blocks them). To bring the base in: a setup job before the dev job (git pull --no-rebase origin <base> on a clean worktree), or the PACKAGE reviewer after the tester (guidelines/git.md)`
       // Small tasks test what they change and nothing else: the PM names the cases, the tester runs only those.
       if (CODE_MODES.includes(mode) && ['XS', 'S'].includes(d.size || size) && j.role === 'tester' && !isFlows(j) && !String(j.cases || '').trim())
         return `tester job ${j.id} on a size ${d.size || size} task needs "cases": the ids of the cases this change touches — a small task runs only those, never the whole saved suite`
@@ -401,6 +411,8 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
         ? `You provision runtime resources for this task exactly as the workspace config "Provisioning" section says. Reuse everything the task already holds ` +
           `(node ${S}/resources.mjs list ${root}); worktrees go exactly to the paths listed above (<root>/.worktrees/<SLUG>/<repo dir>) — never another folder name. ` +
           `For dependencies try node ${S}/fastdeps.mjs first (see config). Register every resource with node ${S}/resources.mjs add (exit 3 = another task holds that id: take the next free one). ` +
+          `Every id of a kind taken (all cache dbs, all ports of the range): run node ${S}/resources.mjs reclaim ${root} <kind> --for ${slug} — it frees one held by a task whose PRs are all merged and prints it; use that id. Report blocked only when it frees nothing, and never flush, drop or take over an id another task still holds. ` +
+          `Brief asks to bring the base in: on a clean worktree run git pull --no-rebase origin <base>; on a conflict run git merge --abort and report blocked with the files — never resolve it yourself. ` +
           (mode === 'review' || mode === 'e2e'
             ? `Mode ${mode}: check out the code under test (the PR head, \`git fetch origin pull/<n>/head\`, or its branch) DETACHED in the task worktree — never create a branch, never commit. `
             : '') +

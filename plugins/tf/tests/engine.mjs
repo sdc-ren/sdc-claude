@@ -285,6 +285,17 @@ test('writer and judge never share a group; one dev job per repo', async () => {
   expect((await sim([two, two])).out.question).toContain('ONE dev job per repo')
 })
 
+test('a dev brief never asks for a git write: the guard would stop the job at it', async () => {
+  const merge = D([J('J1', 'dev', 'be', 1, 'B1-B3, then merge origin/develop into the branch'), J('J2', 'reviewer', 'be', 2), J('J3', 'tester', 'be', 3)])
+  expect((await sim([merge, merge])).out.question).toContain('asks for a git write ("merge origin/develop")')
+  const commit = D([{ ...J('J1', 'dev', 'be', 1), doneWhen: 'tsc clean; git commit the fix' }])
+  expect((await sim([commit, commit])).out.question).toContain('dev and lead jobs never commit')
+  const told = D([J('J1', 'dev', 'be', 1, 'B1; never git commit, do not pull develop'), J('J2', 'reviewer', 'be', 2), J('J3', 'tester', 'be', 3)])
+  expect((await sim([told, pack(4), close])).out.status).toBe('done')
+  const setup = D([J('J1', 'setup', 'all', 1, 'worktrees; git pull --no-rebase origin develop'), J('J2', 'dev', 'be', 2), J('J3', 'reviewer', 'be', 3), J('J4', 'tester', 'be', 4)])
+  expect((await sim([setup, pack(5), close])).out.status).toBe('done')
+})
+
 const team = { split: true, summary: 'two parts', interfaces: 'svc.importUnits(dto): Result', headBefore: 'aaaaaaa1', members: [{ title: 'service', tasks: 'M1', files: ['src/s.ts'] }, { title: 'api', tasks: 'M2', files: ['./src/c.ts'], model: 'opus' }] }
 test('a lead team runs its members in one worktree with separate files, then merges', async () => {
   const r = await sim([oneRepo, pack(4), close], l => (l === 'J1 lead:be' ? team : l === 'J1 lead:be merge' ? { ...ok('NONE'), headAfter: 'aaaaaaa1' } : std(l)))

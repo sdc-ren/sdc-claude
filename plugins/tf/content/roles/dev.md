@@ -63,6 +63,10 @@ it passes on the base (run only the failing files in the warm pool worktree `<ro
 when it exists; never check out the base in the task worktree). Yours → fix the code, or update the test when
 it pins behaviour the task changes on purpose. Not yours → list it as `pre-existing` with the base result.
 Paste the real output (trimmed) into the report.
+Last, before the report: `node {{root}}/scripts/hygiene.mjs <worktree>` and fix every finding on your lines — a
+nested ternary the repo's lint or Review lessons forbid → if/else or a named helper; an untracked file → in
+`filesChanged`, or deleted when it is scratch; whitespace → fix. Then read your `git diff` once against the
+Review lessons and fix any line that repeats one. Quote hygiene's last line in the report.
 
 **Keep long output out of your context** (every turn re-reads it): a typecheck, build, lint or test run goes to a
 log and you read its end — `<cmd> > <task>/logs/<job>-<tool>.log 2>&1; echo "exit $?"; tail -40 <task>/logs/<job>-<tool>.log`
