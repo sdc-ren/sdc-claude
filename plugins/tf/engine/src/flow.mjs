@@ -531,6 +531,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   // decision — runs on opus.
   const judging = () => !!(violation || planNotes || stuck || last.some((r) => !r.report || r.report.status !== 'done' || ['FAIL', 'NEEDS-WORK', 'BLOCK'].includes(r.report.verdict) || (r.report.blocked || []).length || isPlanner(r.job)))
   const pmModel = (turn) => (snapshot ? (violation ? 'opus' : 'sonnet') : turn === 1 || judging() ? 'opus' : 'sonnet')
+  const planWho = round === 1 ? 'Size M/L' : 'Size L (on M this round: only when it changes the design or needs new cases)'
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (budgetLow()) return { status: 'handoff', slug, round, mode, planned: planned(), note: 'token budget low — relaunch with the same args plus planned; the PM resumes from board.md' }
     phase('PM')
@@ -539,7 +540,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
       (turn === 1
         ? (A.format === 'old' ? 'This folder has the old layout (STATUS.md/spec.md, no HANDOFF.md): build HANDOFF.md/board.md from them first, keep only what the new round needs.\n' : '') +
           (A.approved && !snapshot ? 'The user approved the plan — dispatch it.\n' : '') +
-          (PLANNED_MODES.includes(mode) && !A.approved ? (round === 1 ? 'Size M/L' : 'Size L (on M this round: only when it changes the design or needs new cases)') + ': write requirements.md, then dispatch the planning team alone — one architect job (group 1), one qa job (group 2) — and read their reports before any code job (pm.md "Planning team"). XS/S: you write plan.md and test-plan.md yourself.\n' : '') +
+          (PLANNED_MODES.includes(mode) && !A.approved ? planWho + ': write requirements.md, then dispatch the planning team alone — one architect job (group 1), one qa job (group 2) — and read their reports before any code job (pm.md "Planning team"). XS/S: you write plan.md and test-plan.md yourself.\n' : '') +
           (mode === 'e2e'
             ? (snapshot
               ? `The user approved the test cases (${snapshot}). Do NOT analyse the task again: dispatch setup only if this task's resources are missing, then tester job(s) whose "cases" cover the run scope (${runScope.join(', ')}). ` +
