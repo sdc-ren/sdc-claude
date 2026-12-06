@@ -4,6 +4,16 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.39.3] — 2026-12-06
+
+### Changed
+- **PM turns say why they run.** The run view showed `PM t3 (opus)` with nothing on what the turn was for. Each
+  turn is now named after what started it: `PM t1 · read task`, `PM t2 · review J2–J5`, `PM t3 · plan check
+  points`, `PM t4 · fix dispatch` (the last decision was rejected), `stuck`, and on a relaunch `your answers`,
+  `approved plan`, `approved cases`, `your edits` or `resume`. The label still starts with `PM t<n>`, so
+  metrics read it as before.
+- **The `PM` group is now `Coordinate`**, so the run view reads Coordinate → Plan → Jobs.
+
 ## [1.39.2] — 2026-12-06
 
 ### Changed

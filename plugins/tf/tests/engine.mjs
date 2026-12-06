@@ -45,9 +45,10 @@ async function sim(pm, answer = std, extra = {}) {
   const pmPrompts = []
   const pmModels = []
   const phases = {}
+  const pmLabels = []
   const agent = async (prompt, o) => {
     phases[o.label] = o.phase
-    if (/^PM t/.test(o.label)) { pmPrompts.push(prompt); pmModels.push(o.model); return pm[turn++] }
+    if (/^PM t/.test(o.label)) { pmLabels.push(o.label); pmPrompts.push(prompt); pmModels.push(o.model); return pm[turn++] }
     ran.push(`${o.label}(${o.model})`)
     prompts[o.label] = prompt
     return answer(o.label, prompt)
@@ -57,7 +58,7 @@ async function sim(pm, answer = std, extra = {}) {
   const parallel = (fns) => Promise.all(fns.map(f => f()))
   const budget = { total: 0, remaining: () => 1e9, spent: () => 0 }
   const out = await runEngine(args, agent, parallel, () => {}, (m) => logs.push(m), budget)
-  return { out, ran, logs, prompts, pmPrompts, pmModels, phases }
+  return { out, ran, logs, prompts, pmPrompts, pmModels, phases, pmLabels }
 }
 
 const gates = (repos, g, n) => repos.map((r, i) => J(`J${n + i}`, 'reviewer', r, g))
@@ -248,6 +249,7 @@ test('plan check: points go back to the PM once and the first dispatch is not ru
   expect(r.pmPrompts[0]).toContain('Hard rules the executor enforces')
   expect(r.pmPrompts[1]).toContain('PP1: "also on the web admin"')
   expect(r.pmPrompts[2]).not.toContain('Plan check')
+  expect(r.pmLabels.map((l) => l.replace(/^PM t\d+ · | \(\w+\)$/g, ''))).toEqual(['resume', 'plan check points', 'review J1'])
 })
 
 test('plan check runs for M/L only, and before the user is asked to approve', async () => {
@@ -438,6 +440,8 @@ test('decision=cases outside e2e, or after approval, is rejected', async () => {
   expect(b.pmPrompts[1]).toContain('decision=cases is for e2e only')
   const a = await sim([casesD(), escalate], std, SNAP)
   expect(a.pmPrompts[1]).toContain('already approved')
+  expect(b.pmLabels[1]).toContain('PM t2 · fix dispatch (')
+  expect(a.pmLabels[0]).toContain('PM t1 · approved cases (')
 })
 
 test('models: PM on sonnet for turns that only dispatch after green reports, opus when it must judge', async () => {
@@ -485,8 +489,10 @@ test('M/L: the planning team runs first, on opus (architect) and sonnet at least
   expect(r.prompts['J1 architect:all']).toContain('/r/.pipeline/T-1/requirements.md')
   expect(r.prompts['J2 qa:all']).toContain('BEFORE /r/.pipeline/T-1/requirements.md')
   expect(r.pmPrompts[0]).toContain('may run first or beside them')
-  // The run view groups the planners and the plan check under Plan, between PM and Jobs.
-  expect([r.phases['PM t1 (opus)'], r.phases['J1 architect:all'], r.phases['J2 qa:all'], r.phases['J0 reviewer:plan'], r.phases['J3 lead:be']]).toEqual(['PM', 'Plan', 'Plan', 'Plan', 'Jobs'])
+  // The run view: PM turns under Coordinate, named after why they run; the planners and the plan check under
+  // Plan; the code under Jobs.
+  expect(r.pmLabels).toEqual(['PM t1 · read task (opus)', 'PM t2 · review J1–J2 (opus)', 'PM t3 · review J3–J5 (sonnet)', 'PM t4 · review J6 (sonnet)'])
+  expect([r.phases['PM t1 · read task (opus)'], r.phases['J1 architect:all'], r.phases['J2 qa:all'], r.phases['J0 reviewer:plan'], r.phases['J3 lead:be']]).toEqual(['Coordinate', 'Plan', 'Plan', 'Plan', 'Jobs'])
 })
 
 test('M/L: no code job and no approval before the planning team; a planned relaunch skips it', async () => {
