@@ -16,16 +16,20 @@ All notable changes to the `tf` plugin are documented here. The format follows
   - `tf:qa` (sonnet at least) reads the ticket on its own before the requirements, reports each gap as
     `QG<n>`, then writes `test-plan.md`: cases with data and expected result (limits, modes, neighbours, other
     platforms and branches, long and empty data, roles, lifecycle) and coverage `R<n> → micro-tasks → cases`.
-  The PM judges their points on opus, may still ask the user (`clarify` is allowed while only the planning
-  team has run), and sends a change back to its owner as a job. XS/S tasks are unchanged: the PM writes the
+  The PM judges their points on opus, may still ask the user (`clarify` is allowed until the first dev job
+  has run), and sends a change back to its owner as a job. XS/S tasks are unchanged: the PM writes the
   plan and the few cases itself.
 
 ### Changed
 - **Plan files split by owner.** `requirements.md` (approval summary, R/X — the PM), `design.md` and `plan.md`
   (the architect on M/L, the PM on XS/S), `test-plan.md` (cases, coverage — QA on M/L, the PM on XS/S). The
   guard holds the architect and QA to their own files (plus job reports and `tmp/`) and out of repo code.
-- **The plan check runs before the first code job**, not on the PM's first decision, reads all four files and
-  names the owner of each point. The size-L approval shows them before the first code job. `planKept` counts
+- **The plan check runs before the first dev job**, not on the PM's first decision, reads all four files and
+  names the owner of each point. The size-L approval shows them before the first dev job. Setup and, in qc,
+  the tester reproducing the reported cases may run before the planning team or beside it — on a task taken
+  over from another dev, a bug that does not reproduce needs no design. On such a task (no `design.md` yet)
+  the architect reads the open PR's diff and writes the design as built before designing the fixes; QA turns
+  each reported bug into a case and checks around it (other platform and branch, neighbours, long and empty data). `planKept` counts
   only with the decision that starts the code.
 - The executor refuses a dev job or an approval on an L round, or on round 1 of an M task, before an architect
   and a qa job finished in the run (or the user approved the plan, or a handoff relaunch passes `planned`). A

@@ -438,7 +438,7 @@ flowchart TD
    Their business questions go to the PM, who answers from the ticket or asks you.
 4. **Check the plan (M/L).** A third agent reads the ticket and the plan with none of their reasoning. Its
    points go back to the owner once; if the readers still disagree, you decide. An L task always shows you its
-   design and plan before the first code job.
+   design and plan before the first dev job.
 5. **Jobs.** The executor runs the dispatch, groups in order, jobs of one group in parallel:
    - *small-task lane (XS/S)* — the dev job → the tester with only the cases the change touches → one reviewer
      job that runs the gate checklist and, when it is clean, commits, pushes and opens the PR;

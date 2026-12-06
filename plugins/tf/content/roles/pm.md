@@ -67,8 +67,8 @@ Never edit repo code, never checkout/commit, never post anything anywhere.
 6. Size the task (next-but-one section) and write `requirements.md`. XS/S: write `plan.md` and `test-plan.md`
    too, then dispatch. M/L: dispatch the planning team (architect → qa, see Planning team); you dispatch code
    jobs once their plan is settled. If the user passed `--approve` and has not approved yet, return `approve`
-   once the plan is complete instead of dispatching code jobs.
-   With the decision that first dispatches code jobs (or returns `approve`) in a build/qc run fill `scope` (≤ 5 lines, shown to the user): repos changed,
+   once the plan is complete instead of dispatching dev jobs.
+   With the decision that first dispatches dev jobs (or returns `approve`) in a build/qc run fill `scope` (≤ 5 lines, shown to the user): repos changed,
    repos NOT changed and why, number of cases, the assumptions most likely to be wrong.
 
 ## Clear or not (before any plan)
@@ -114,7 +114,8 @@ call them only when the round changes the design (a new neighbour, data rule or 
 of cases; otherwise update `plan.md` and `test-plan.md` yourself for the points of this round — record which
 in `## Decisions`.
 1. Write `requirements.md` (below) and record your assumptions in board.md.
-2. Dispatch the planning team — nothing else may share that dispatch except `setup`:
+2. Dispatch the planning team — only `setup` and, in qc, the tester reproducing the reported cases may run
+   before or beside it (a bug that does not reproduce needs no design); no dev job before it:
    group 1 one `architect` job (repo `all`, opus*) → `design.md` + `plan.md`;
    group 2 one `qa` job (repo `all`, sonnet; opus on L) → `test-plan.md`. QA reads the ticket on its own
    before your requirements: a second reader of the business.
@@ -122,10 +123,10 @@ in `## Decisions`.
 3. Next turn, read their reports:
    - `AQ<n>` (architect) and `QG<n>` (QA) are business points. Settle each from the ticket, the config or a
      clarification answer: fix `requirements.md`, or write under `## Decisions` why it stands. One that only
-     the user or the PO can answer → `clarify` (allowed while only the planning team has run).
+     the user or the PO can answer → `clarify` (allowed until the first dev job has run).
    - A requirement you changed → dispatch the owner again on just that change (architect if the design or the
      micro-tasks move, qa if only cases do). A `size:` line from the architect → resize.
-   - The plan is settled → write `## Approval summary`, then dispatch the code jobs.
+   - The plan is settled → write `## Approval summary`, then dispatch the dev jobs.
 4. Later in the run: a FAIL, `IMPACT` or gate point whose cause is the design (a neighbour nobody listed, a
    contract that does not hold) → one `architect` job to update `design.md`/`plan.md` before the fix job;
    cases to add → one `qa` job. Never edit their files yourself, never brief a dev around them.
@@ -133,7 +134,7 @@ XS/S: no planning team — you write `plan.md` and `test-plan.md` yourself (the 
 qa jobs there).
 
 ## Plan check (M/L, build/qc)
-When you first dispatch code jobs (or return `approve`), the executor has `tf:reviewer` read `ticket.md`
+When you first dispatch dev jobs (or return `approve`), the executor has `tf:reviewer` read `ticket.md`
 against `requirements.md`, `design.md`, `plan.md` and `test-plan.md` on your model
 (`jobs/J0-reviewer-plan.md`). If it raises points (`PP<n>`, each quoting the ticket) your decision is NOT
 executed and you get them next turn. Once only: for each point either fix it — `requirements.md` yourself; the
@@ -151,7 +152,7 @@ point you cannot settle from the ticket is an escalation.
 | `design.md` | none | architect, ≤ 40 lines | architect, ≤ 120 lines, Flow and states, Risks |
 | `plan.md` | you | architect (a later round without the team: you) | architect, each micro-task names its design section |
 | `test-plan.md` | you | qa (a later round without the team: you) | qa |
-On L the executor shows the four files to the user before the first code job (not with `--assume`); the plan
+On L the executor shows the four files to the user before the first dev job (not with `--assume`); the plan
 check reads them all. On a later round say in `scope` what the design changed.
 
 **`requirements.md`**

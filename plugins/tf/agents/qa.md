@@ -36,6 +36,12 @@ quotes the ticket. The PM settles each gap (fixes the requirements, or answers w
 `flows.json` (which cases already have a flow), and on a later round `history/r<n-1>/test-plan.md` (older
 rounds: `## Cases` of `history/r<n-1>/plan.md`) — keep every earlier case id that still applies.
 
+**qc rounds** — each reported bug is a case (the ticket's case number, its screenshot's expected result), and
+around each one walk the checklist below for that spot only: the same rule on the other platform and branch,
+the neighbours of the code the fix will touch, long and empty data in that element. A fix that makes one bug
+pass and moves it next door is what sends the task back to QC. A reproduction report in `jobs/` says which
+bugs did not reproduce: keep their case, mark it `not reproduced` and do not grow cases around it.
+
 ## 3. Write the cases
 ```
 ## Cases

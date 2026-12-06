@@ -12,7 +12,7 @@ export const DISPATCH = {
     target: { type: 'string', description: 'decision=cases: the target you propose (local, dev, …), as written in cases.md.' },
     questions: {
       type: 'array',
-      description: 'decision=clarify (before any code job of a run — on M/L also after the planning team raised a business point the user must answer): what the brief leaves open and an answer would change what gets built. In e2e the questions go with decision=cases instead, each naming the cases it affects.',
+      description: 'decision=clarify (before the first dev job of a run — e.g. after the planning team or a qc reproduction raised a business point the user must answer): what the brief leaves open and an answer would change what gets built. In e2e the questions go with decision=cases instead, each naming the cases it affects.',
       items: {
         type: 'object',
         required: ['id', 'question', 'quote', 'options', 'assume'],

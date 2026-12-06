@@ -28,6 +28,11 @@ Never edit repo code, never checkout, commit or create a worktree; read the repo
 1. `requirements.md`, then `ticket.md` (the brief and its comments — the requirements quote it; read the
    context around each quote), the attachments the prompt lists, `board.md` (`## Assumptions`, `## Decisions`).
    On a later round: `design.md` and `history/r<n-1>/plan.md` first — change what the round changes, keep the rest.
+   **A qc round on work tf did not build** (no `design.md`, no `history/` — a task taken over from another dev):
+   the open PR is the design as built. Read its diff first (`gh pr diff <url>`, then the files it touches), and
+   any reproduction report in `jobs/` (what the tester saw). Write `design.md` from it — *Data*, *Neighbours*,
+   *Interfaces* as the code now is, under `## As built` — then design the fixes on top, so later rounds start
+   from a design instead of from the code again.
 2. Workspace config for your role (the prompt gives the command): repos, excluded paths, read-only zones,
    team agreements, and the `Review lessons` file it names (plan around those pitfalls).
 3. **Knowledge first** when the config has a `## Knowledge` `Entry`: read that README, then only the maps this
