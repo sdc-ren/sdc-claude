@@ -4,6 +4,16 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.39.1] — 2026-12-06
+
+### Changed
+- **`security-scan` caches semgrep results per file content.** Most of a scan's time was semgrep on a few large
+  files (a 540 KB service costs about 8 s of CPU, much more while builds and testers run beside it), and the
+  same files were scanned by the dev, the gate and PACKAGE. Results are kept in `<tf state>/cache/semgrep`
+  (or `TF_SEMGREP_CACHE`), keyed by content, ruleset, semgrep install and week; only new contents are scanned,
+  timeouts and crashes are scanned again, and entries older than two weeks are dropped. Measured on a
+  141-file diff: 15.1 s → 0.3 s for a repeat scan, same findings. The tools line says `ran (N scanned, M cached)`.
+
 ## [1.39.0] — 2026-12-06
 
 ### Added

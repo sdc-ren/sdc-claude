@@ -15,14 +15,19 @@
 //     - preExisting: per scanner, results on lines the change did not add (there on the base; not counted)
 //     exit 0 with the report (findings do not change the exit code); exit 2 on a usage or git error.
 //   --no-tools runs only the built-in checks (tests, or a machine where scanners must not run).
+//   semgrep results are cached per file content (<tf state>/cache/semgrep, or TF_SEMGREP_CACHE): the dev, the
+//   gate and PACKAGE scan the same files, and a fix round changes few of them — only new contents are scanned.
+//   One large file costs semgrep seconds of CPU (a 540 KB service: ~8 s, more while builds run beside it).
 //   import { scanDiff, maskSecret } from './security-scan.mjs'
 import { isMain as startedAsMain } from '../../core/main.mjs'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { which } from '../../core/platform.mjs'
+import { stateDir } from '../../core/paths.mjs'
 
 const SECRET_RULES = [
   ['private-key', /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/],
@@ -151,6 +156,51 @@ function tool(bin) {
 }
 const run = (p, args, cwd, timeout = 300_000) => spawnSync(p, args, { cwd, encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024 })
 
+// ── semgrep cache ──────────────────────────────────────────────────────────────
+// The key of a file's results: its content, the ruleset, the semgrep install, and the week — the registry
+// ruleset changes over time, so a cached result is trusted for a week at most.
+const CACHE_DAYS = 14
+export function rulesKey(config, semgrepPath, now = new Date()) {
+  let stamp = ''
+  try { stamp = String(statSync(realpathSync(semgrepPath)).mtimeMs) } catch { /* not on disk: path only */ }
+  const week = Math.floor(now.getTime() / (7 * 86_400_000))
+  return createHash('sha1').update(`${config}|${semgrepPath}|${stamp}|${week}`).digest('hex').slice(0, 12)
+}
+export const semgrepCacheDir = () => process.env.TF_SEMGREP_CACHE || join(stateDir(), 'cache', 'semgrep')
+const entryOf = (dir, wt, file, key) => {
+  try { return join(dir, `${key}-${createHash('sha256').update(readFileSync(join(wt, file))).digest('hex')}.json`) } catch { return '' }
+}
+/**
+ * Which targets have cached results. Returns the results found (paths as the targets name them) and the files to scan.
+ * @returns {{ results: object[], scan: string[], entries: Map<string, string> }}
+ */
+export function fromCache(dir, wt, targets, key) {
+  const results = [], scan = [], entries = new Map()
+  for (const file of targets) {
+    const entry = entryOf(dir, wt, file, key)
+    if (entry) entries.set(file, entry)
+    let hit = null
+    if (entry && existsSync(entry)) { try { hit = JSON.parse(readFileSync(entry, 'utf8')) } catch { hit = null } }
+    if (Array.isArray(hit)) results.push(...hit.map((x) => ({ ...x, path: file })))
+    else scan.push(file)
+  }
+  return { results, scan, entries }
+}
+/** Keep the results of the files just scanned (an empty list too: a clean file is a result) and drop old entries. */
+export function toCache(dir, scanned, results, entries, now = Date.now()) {
+  try {
+    mkdirSync(dir, { recursive: true })
+    for (const file of scanned) {
+      const entry = entries.get(file)
+      if (entry) writeFileSync(entry, JSON.stringify(results.filter((x) => x.path === file)))
+    }
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f)
+      if (now - statSync(p).mtimeMs > CACHE_DAYS * 86_400_000) rmSync(p, { force: true })
+    }
+  } catch { /* a cache that cannot be written only costs the next run a scan */ }
+}
+
 // A finding on a line this change did not add was there on the base: counted apart, never as the change's.
 function addedSet(report) {
   const by = new Map()
@@ -207,16 +257,29 @@ function runTools(wt, report) {
     if (!sg.p) tools.semgrep = sg.why
     else if (!targets.length) tools.semgrep = 'skipped: no changed code file'
     else {
-      const r = run(sg.p, ['scan', '--config', 'p/default', '--json', '--quiet', '--metrics', 'off', ...targets], wt)
+      const dir = semgrepCacheDir()
+      const key = rulesKey('p/default', sg.p)
+      const cached = fromCache(dir, wt, targets, key)
+      let r = null
       try {
-        const j = JSON.parse(r.stdout || '')
-        tools.semgrep = 'ran'
-        for (const x of j.results || []) {
+        let fresh = []
+        if (cached.scan.length) {
+          r = run(sg.p, ['scan', '--config', 'p/default', '--json', '--quiet', '--metrics', 'off', ...cached.scan], wt)
+          const j = JSON.parse(r.stdout || '')
+          // A timeout or a crash on a file is not a clean result: scan it again next time. A syntax warning is
+          // (the same content always parses the same way), so it is kept.
+          const failed = new Set((j.errors || []).filter((e) => e.level === 'error' || /timeout|memory|fatal/i.test(String(e.type))).map((e) => e.path).filter(Boolean))
+          fresh = j.results || []
+          toCache(dir, cached.scan.filter((f) => !failed.has(f)), fresh, cached.entries)
+        }
+        const hits = targets.length - cached.scan.length
+        tools.semgrep = hits ? `ran (${cached.scan.length} scanned, ${hits} cached)` : 'ran'
+        for (const x of [...cached.results, ...fresh]) {
           if (!isAdded(x.path, x.start?.line, x.end?.line)) { pre('semgrep'); continue }
           const ow = newestOwasp(x.extra?.metadata?.owasp)
           report.findings.push({ s: ow ? `OWASP ${ow}` : 'S4', rule: `semgrep:${x.check_id}`, file: x.path, line: x.start?.line, text: String(x.extra?.message || '').slice(0, 160) })
         }
-      } catch { tools.semgrep = `failed: ${lastLine(r)}` }
+      } catch { tools.semgrep = `failed: ${r ? lastLine(r) : 'cache'}` }
     }
     // npm audit: each package dir whose lockfile changed; high and critical only, and only for packages this change
     // added or re-versioned — the rest were on the base.
