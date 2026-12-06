@@ -27,8 +27,10 @@ All notable changes to the `tf` plugin are documented here. The format follows
 - **The plan check runs before the first code job**, not on the PM's first decision, reads all four files and
   names the owner of each point. The size-L approval shows them before the first code job. `planKept` counts
   only with the decision that starts the code.
-- The executor refuses a dev job or an approval on M/L before an architect and a qa job finished in the run
-  (or the user approved the plan, or a handoff relaunch passes `planned`). Metrics have `architect` and `qa`
+- The executor refuses a dev job or an approval on an L round, or on round 1 of an M task, before an architect
+  and a qa job finished in the run (or the user approved the plan, or a handoff relaunch passes `planned`). A
+  later M round — usually a QC fix — calls them only when it changes the design or needs new cases, so a fix
+  round does not pay for planning it does not need. Metrics have `architect` and `qa`
   columns; `task.mjs config --role architect|qa` gives their config sections.
 
 ## [1.38.0] — 2026-12-05

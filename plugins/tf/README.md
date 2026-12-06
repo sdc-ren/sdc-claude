@@ -427,7 +427,8 @@ flowchart TD
    the run starts again. Everything else is an assumption it lists. A clear task is not asked about.
 3. **Requirements → design → tasks.** The PM writes `requirements.md`: numbered requirements a flow can check,
    each with the words of the brief it comes from. On XS/S it also writes the micro-tasks and the few cases.
-   On M/L two more agents plan, each with its own job:
+   On M/L (every L round, the first round of an M task, and a later M round that changes the design) two more
+   agents plan, each with its own job:
    - `tf:architect` reads the code in depth and writes `design.md` (data and what happens when it changes
      later, every neighbour the change can break — callers, the same data on another platform, branch, screen
      or entry path — interfaces, decisions) and `plan.md` (micro-tasks per repo, the contract);

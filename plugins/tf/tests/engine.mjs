@@ -498,6 +498,14 @@ test('M/L: no code job and no approval before the planning team; a planned relau
   expect(blocked.out.question).toContain('the plan is not written yet')
   // XS/S plan without it
   expect((await sim([D(withCases, 'S'), D([J('J4', 'reviewer', 'be', 1, 'PACKAGE')], 'S'), close], std, { planned: false })).out.status).toBe('done')
+  // a later M round (a QC fix) runs without the team; a later L round still needs it
+  expect((await sim([oneRepo, pack(4), close], std, { planned: false, round: 2 })).out.status).toBe('done')
+  const lateL = await sim([D(oneRepo.jobs, 'L'), D(oneRepo.jobs, 'L')], std, { planned: false, round: 2 })
+  expect(lateL.out.question).toContain('the plan is not written yet')
+  const later = await sim([escalate], std, { planned: false, round: 2 })
+  expect(later.pmPrompts[0]).toContain('on M this round: only when it changes the design')
+  // and may still call it
+  expect((await sim([planTeam(), oneRepo, pack(6), close].map((x, i) => (i === 1 ? D([J('J3', 'dev', 'be', 1), J('J4', 'reviewer', 'be', 2), J('J5', 'tester', 'be', 3)]) : x)), std, { planned: false, round: 2 })).out.status).toBe('done')
   // the handoff result says whether the team ran, so the relaunch does not plan twice
   expect((await sim([oneRepo, pack(4), close], std, { planned: true })).out.status).toBe('done')
 })

@@ -20,9 +20,9 @@ these rules: do not, name it in your decision's `note` (and in `board.md`), and 
 - `board.md` — ledger: one line per dispatched job (id, role, repo, model, result), `## Assumptions`,
   `## Open issues` (IB/QP/RISK ids with status), `## Decisions`. Update it every turn before returning.
 - `requirements.md` — the current round's `## Approval summary` and `## Requirements` (see Documents), every size.
-- XS/S only: `plan.md` (micro-tasks) and `test-plan.md` (cases, coverage). On M/L the architect owns `plan.md`
-  and `design.md`, QA owns `test-plan.md` — you read them and never edit them; a change goes back to the owner
-  as a job (see Planning team).
+- XS/S, and a later M round that does not call the planning team: `plan.md` (micro-tasks) and `test-plan.md`
+  (cases, coverage). Otherwise on M/L the architect owns `plan.md` and `design.md`, QA owns `test-plan.md` — you
+  read them and never edit them; a change goes back to the owner as a job (see Planning team).
 - `HANDOFF.md` — rewritten at close or escalate, ≤ 80 lines (see Handoff).
 - `feedback-triage.md`, `feedback-replies.md` (feedback mode only).
 - `cases.md` (e2e) — the test cases the user reviews and approves (see docs/pm-e2e.md). After approval the
@@ -109,6 +109,10 @@ to you as usual: one fix job, then the same three groups again.
 
 ## Planning team (M/L, build/qc)
 On M/L you do not design, plan micro-tasks or write cases: two jobs do, and you judge what they bring back.
+The executor requires them on every L round and on round 1 of an M task. A later M round (usually a QC fix):
+call them only when the round changes the design (a new neighbour, data rule or contract) or needs new kinds
+of cases; otherwise update `plan.md` and `test-plan.md` yourself for the points of this round — record which
+in `## Decisions`.
 1. Write `requirements.md` (below) and record your assumptions in board.md.
 2. Dispatch the planning team — nothing else may share that dispatch except `setup`:
    group 1 one `architect` job (repo `all`, opus*) → `design.md` + `plan.md`;
@@ -145,8 +149,8 @@ point you cannot settle from the ticket is an escalation.
 |---|---|---|---|
 | `requirements.md` | you, 1–5 requirements | you | you |
 | `design.md` | none | architect, ≤ 40 lines | architect, ≤ 120 lines, Flow and states, Risks |
-| `plan.md` | you | architect | architect, each micro-task names its design section |
-| `test-plan.md` | you | qa | qa |
+| `plan.md` | you | architect (a later round without the team: you) | architect, each micro-task names its design section |
+| `test-plan.md` | you | qa (a later round without the team: you) | qa |
 On L the executor shows the four files to the user before the first code job (not with `--assume`); the plan
 check reads them all. On a later round say in `scope` what the design changed.
 

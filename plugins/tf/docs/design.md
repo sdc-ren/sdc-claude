@@ -89,8 +89,9 @@ them in its prompt on turn 1 and after a rejection, generated from the same cons
     rounds (the PM assumes or escalates).
 8b. Planning team (build/qc, size M/L): `architect` and `qa` jobs run only on M/L, alone in their dispatch
     (setup may join), repo `all`, qa in a later group than the architect; the architect runs on opus, qa on
-    sonnet at least. No dev job on M/L until an architect job and a qa job finished in this run (or the user
-    approved the plan in an earlier run).
+    sonnet at least. No dev job on an L round, or on round 1 of an M task, until an architect job and a qa
+    job finished in this run (or the user approved the plan in an earlier run, or a handoff relaunch passes
+    `planned`). A later M round may call them, or the PM updates plan.md and test-plan.md itself.
 9. Plan check (build/qc, size M/L): before the PM's first code dispatch or `approve` is executed, `tf:reviewer`
    reads `ticket.md` against `requirements.md`, `design.md`, `plan.md` and `test-plan.md` once, on the PM's model (`jobs/J0-reviewer-plan.md`). It cannot block: with
    points, the PM gets them next turn and fixes the plan or records why it stands, returning `planKept` for

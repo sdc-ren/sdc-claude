@@ -235,6 +235,9 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   const finished = (role) => ledger.some((x) => x.job.role === role && x.report && x.report.status === 'done')
   // planned (arg): a relaunch after a handoff whose run had already finished the planning team.
   const planned = () => !!A.approved || !!A.planned || (finished('architect') && finished('qa'))
+  // Required on every L round and on the first round of an M task. A later M round (a QC fix) usually changes
+  // no design: the PM calls the team only when it does, else it updates plan.md and test-plan.md itself.
+  const mustPlan = (sz) => PLANNED_MODES.includes(mode) && (sz === 'L' || (sz === 'M' && round === 1))
   // A job that did not finish, or a reviewer gate asking for changes: later groups (the tester) would judge
   // code that is about to change, so they are skipped and the PM re-plans. Same for a tester that did not PASS
   // in a code mode: a PACKAGE job in a later group would commit and push code that just failed.
@@ -331,8 +334,8 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     }
     // M/L: no code before the planning team has written design, plan and test plan (or the user approved them).
     const dev0 = jobs.find((j) => j.role === 'dev')
-    if (dev0 && PLANNED_MODES.includes(mode) && ['M', 'L'].includes(sz0) && !planned())
-      return `${dev0.id}: size ${sz0} — no dev job before the planning team: dispatch one architect job (group 1) and one qa job (group 2), alone, and read their reports first (pm.md "Planning team")`
+    if (dev0 && mustPlan(sz0) && !planned())
+      return `${dev0.id}: size ${sz0}${sz0 === 'M' ? ', round 1' : ''} — no dev job before the planning team: dispatch one architect job (group 1) and one qa job (group 2), alone, and read their reports first (pm.md "Planning team")`
     if (snapshot) {
       for (const j of jobs.filter((x) => x.role === 'tester' && !isFlows(x))) {
         const cs = caseIdsOf(j)
@@ -681,7 +684,7 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
       (turn === 1
         ? (A.format === 'old' ? 'This folder has the old layout (STATUS.md/spec.md, no HANDOFF.md): build HANDOFF.md/board.md from them first, keep only what the new round needs.\n' : '') +
           (A.approved && !snapshot ? 'The user approved the plan — dispatch it.\n' : '') +
-          (PLANNED_MODES.includes(mode) && !A.approved ? 'Size M/L: write requirements.md, then dispatch the planning team alone — one architect job (group 1), one qa job (group 2) — and read their reports before any code job (pm.md "Planning team"). XS/S: you write plan.md and test-plan.md yourself.\n' : '') +
+          (PLANNED_MODES.includes(mode) && !A.approved ? (round === 1 ? 'Size M/L' : 'Size L (on M this round: only when it changes the design or needs new cases)') + ': write requirements.md, then dispatch the planning team alone — one architect job (group 1), one qa job (group 2) — and read their reports before any code job (pm.md "Planning team"). XS/S: you write plan.md and test-plan.md yourself.\n' : '') +
           (mode === 'e2e'
             ? (snapshot
               ? `The user approved the test cases (${snapshot}). Do NOT analyse the task again: dispatch setup only if this task's resources are missing, then tester job(s) whose "cases" cover the run scope (${runScope.join(', ')}). ` +
@@ -753,8 +756,8 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     const codeNow = d.decision === 'approve' || (d.decision === 'dispatch' && codeDispatch(d))
     // M/L: the plan check and the user read the planning team's files, so they must exist first.
     const sizeNow = d.size || size
-    if (codeNow && PLANNED_MODES.includes(mode) && ['M', 'L'].includes(sizeNow) && !planned()) {
-      violation = (d.decision === 'dispatch' && (d.jobs || []).some(isPlanner) && checkDispatch(d)) || `size ${sizeNow}: the plan is not written yet — dispatch the planning team alone first (one architect job in group 1, one qa job in group 2) and read their reports; code jobs and approval come after (pm.md "Planning team")`
+    if (codeNow && mustPlan(sizeNow) && !planned()) {
+      violation = (d.decision === 'dispatch' && (d.jobs || []).some(isPlanner) && checkDispatch(d)) || `size ${sizeNow}${sizeNow === 'M' ? ', round 1' : ''}: the plan is not written yet — dispatch the planning team alone first (one architect job in group 1, one qa job in group 2) and read their reports; code jobs and approval come after (pm.md "Planning team")`
       strikes++
       log(`guard: ${violation}`)
       if (strikes >= 2) return { status: 'escalate', slug, round, mode, question: `PM decision rejected twice by the hard rules: ${violation}` }
