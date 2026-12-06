@@ -44,7 +44,9 @@ async function sim(pm, answer = std, extra = {}) {
   const prompts = {}
   const pmPrompts = []
   const pmModels = []
+  const phases = {}
   const agent = async (prompt, o) => {
+    phases[o.label] = o.phase
     if (/^PM t/.test(o.label)) { pmPrompts.push(prompt); pmModels.push(o.model); return pm[turn++] }
     ran.push(`${o.label}(${o.model})`)
     prompts[o.label] = prompt
@@ -55,7 +57,7 @@ async function sim(pm, answer = std, extra = {}) {
   const parallel = (fns) => Promise.all(fns.map(f => f()))
   const budget = { total: 0, remaining: () => 1e9, spent: () => 0 }
   const out = await runEngine(args, agent, parallel, () => {}, (m) => logs.push(m), budget)
-  return { out, ran, logs, prompts, pmPrompts, pmModels }
+  return { out, ran, logs, prompts, pmPrompts, pmModels, phases }
 }
 
 const gates = (repos, g, n) => repos.map((r, i) => J(`J${n + i}`, 'reviewer', r, g))
@@ -483,6 +485,8 @@ test('M/L: the planning team runs first, on opus (architect) and sonnet at least
   expect(r.prompts['J1 architect:all']).toContain('/r/.pipeline/T-1/requirements.md')
   expect(r.prompts['J2 qa:all']).toContain('BEFORE /r/.pipeline/T-1/requirements.md')
   expect(r.pmPrompts[0]).toContain('may run first or beside them')
+  // The run view groups the planners and the plan check under Plan, between PM and Jobs.
+  expect([r.phases['PM t1 (opus)'], r.phases['J1 architect:all'], r.phases['J2 qa:all'], r.phases['J0 reviewer:plan'], r.phases['J3 lead:be']]).toEqual(['PM', 'Plan', 'Plan', 'Plan', 'Jobs'])
 })
 
 test('M/L: no code job and no approval before the planning team; a planned relaunch skips it', async () => {
