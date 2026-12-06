@@ -473,7 +473,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
         if (lm && lm !== model) { log(`${j.id} gate ${j.repo}: model ${model} → ${lm} (the dev lead's)`); model = lm }
         if ((j.sensitive || sensitiveRepo(j.repo)) && rank(model) < rank('opus')) { log(`${j.id} gate ${j.repo}: model ${model} → opus (security-sensitive change)`); model = 'opus' }
       }
-      const o = { label: `${j.id} ${j.role}:${j.repo}`, phase: 'Jobs', model, schema: REPORT }
+      const o = { label: `${j.id} ${j.role}:${j.repo}`, phase: isPlanner(j) ? 'Plan' : 'Jobs', model, schema: REPORT }
       if (AGENT[j.role]) o.agentType = AGENT[j.role]
       if (j.effort) o.effort = j.effort
       report = await run(jobPrompt(j), o)
@@ -636,7 +636,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
             `Brief: PLAN (read ${S}/../docs/reviewer-plan.md first). From ${dir}/ticket.md the PM wrote ${dir}/requirements.md, the architect ${dir}/design.md and ${dir}/plan.md, QA ${dir}/test-plan.md (a missing or empty one is a point); no code exists yet. Check them against the ticket and the workspace config; end each point with its owner (→ requirements | design | plan | cases). No git, no code edits, do not rewrite the plan.\n` +
             `If ${planFile} already exists, an earlier run of this round checked the plan: RE-CHECK (reviewer-plan.md "Re-check") — read it before you overwrite it, judge its points, and raise a new one only for text the ticket gained since or a missing requirement / left-out repo (kinds 1–2).\n` +
             `Write your report to ${planFile} (heredoc) and append one line: node ${S}/task.mjs journal ${dir} "J0 reviewer plan: <one-line result>". Return the structured report; reportFile = that path; verdict SHIP when you found nothing, NEEDS-WORK otherwise, issues = the points (PP<n>).`,
-          { label: 'J0 reviewer:plan', phase: 'PM', model, schema: REPORT, agentType: AGENT.reviewer })
+          { label: 'J0 reviewer:plan', phase: 'Plan', model, schema: REPORT, agentType: AGENT.reviewer })
         const points = (pc && pc.issues) || []
         if (pc && pc.verdict !== 'SHIP' && points.length) {
           log(`plan check: ${points.length} point(s) → back to the PM`)
@@ -677,7 +677,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
         // IMPACT lines of this dispatch's gates (other users of the changed code that no case covers) become
         // cases of the testers that run after them, for the same repo.
         const impact = []
-        phase('Jobs')
+        phase(d.jobs.every(isPlanner) ? 'Plan' : 'Jobs')
         for (const g of groups) {
           seq++
           const batch = d.jobs.filter((j) => j.group === g).map((j) => ({ ...j, _seq: seq,

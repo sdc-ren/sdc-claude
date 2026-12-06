@@ -4,6 +4,13 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.39.2] — 2026-12-06
+
+### Changed
+- **The run view has a `Plan` group between `PM` and `Jobs`.** On M/L tasks, `tf:architect`, `tf:qa` and the
+  plan check (`J0 reviewer:plan`) were listed under `Jobs` (the plan check under `PM`), mixed with setup, dev
+  and tester jobs. They are now under `Plan`, so a run reads PM → Plan → Jobs.
+
 ## [1.39.1] — 2026-12-06
 
 ### Changed
