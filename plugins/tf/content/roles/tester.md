@@ -143,7 +143,7 @@ Never write selectors from memory or from the source code alone.
 
 ## FLOWS briefs (brief starts with `FLOWS` — you run next to the dev)
 The dev is changing the code right now, so nothing you see from the app counts. Write the flows the next
-tester job will run, from `plan.md` `## Cases` and `## Contract` (they are frozen; the code is not):
+tester job will run, from `test-plan.md` `## Cases` and plan.md `## Contract` (they are frozen; the code is not):
 1. Every case gets its file: seeding (API, `uniq()`), login, the action, the assertions.
 2. API flows: complete, against the contract. Web flows: seeding, login and navigation complete (library
    first); steps on screens that exist already are written after a `flow-peek`; steps on UI the dev is still

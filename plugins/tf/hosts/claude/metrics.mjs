@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { base as baseName, posix } from '../../core/platform.mjs'
 import { claudeDir, projectDirs } from './transcripts.mjs'
 
-const ROLES = ['pm', 'plan', 'setup', 'lead', 'dev', 'flows', 'tester', 'reviewer']
+const ROLES = ['pm', 'architect', 'qa', 'plan', 'setup', 'lead', 'dev', 'flows', 'tester', 'reviewer']
 // Servers started or killed by hand instead of through serve.mjs (dev/tester rule) — counted, not judged.
 // A server started or killed by hand: the program in command position (start of the command, or after ; & | ( or a
 // newline) — the word inside an echo, a comment or a file being written does not count.

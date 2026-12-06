@@ -9,8 +9,8 @@ export const MAX_CLARIFY = 3 // times a task may go back to the user with questi
 export const RESERVE = 80_000
 
 export const ROLES = {
-  build: ['setup', 'dev', 'tester', 'reviewer'],
-  qc: ['setup', 'dev', 'tester', 'reviewer'],
+  build: ['setup', 'architect', 'qa', 'dev', 'tester', 'reviewer'], // architect and qa: the planning team of an M/L task
+  qc: ['setup', 'architect', 'qa', 'dev', 'tester', 'reviewer'],
   feedback: ['setup', 'dev', 'tester', 'reviewer'],
   review: ['setup', 'reviewer'], // static: reading the code. Running the app is /tf:e2e, asked for on its own.
   e2e: ['setup', 'tester'],
@@ -18,3 +18,4 @@ export const ROLES = {
 export const DONE_STATUS = { build: 'done', qc: 'done', feedback: 'done', review: 'reviewed', e2e: 'verified' }
 export const CODE_MODES = ['build', 'qc', 'feedback']
 export const MODELS = ['haiku', 'sonnet', 'opus']
+export const PLANNERS = ['architect', 'qa'] // write design.md + plan.md, and test-plan.md, on M/L before any code job

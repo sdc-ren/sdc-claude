@@ -272,7 +272,7 @@ function newRound(dir, round) {
   if (prev < 1) return { moved: [] }
   const dest = join(dir, 'history', `r${prev}`)
   const moved = []
-  for (const f of ['plan.md', 'board.md', 'jobs', 'review.md', 'ticket-comment.md']) {
+  for (const f of ['requirements.md', 'plan.md', 'test-plan.md', 'board.md', 'jobs', 'review.md', 'ticket-comment.md']) {
     const p = join(dir, f)
     if (!existsSync(p)) continue
     mkdirSync(dest, { recursive: true })
@@ -485,7 +485,7 @@ if (isMain) {
         break
       }
       default:
-        console.error('usage: task.mjs resolve <root> <input> [--repos a,b] [--name N] | lock <dir> [--token T] [--steal] | unlock <dir> --token T [--force] | commit <taskDir> | new-round <dir> <n> | journal <dir> <text> | handoff-get <dir> | engine <dir> <engine.js> [--title T] | head <worktree> | uncommit <worktree> <sha> | config <root> [--role setup|dev|tester|reviewer] [<section>…] | legacy <root> [--apply]')
+        console.error('usage: task.mjs resolve <root> <input> [--repos a,b] [--name N] | lock <dir> [--token T] [--steal] | unlock <dir> --token T [--force] | commit <taskDir> | new-round <dir> <n> | journal <dir> <text> | handoff-get <dir> | engine <dir> <engine.js> [--title T] | head <worktree> | uncommit <worktree> <sha> | config <root> [--role setup|dev|tester|reviewer|architect|qa] [<section>…] | legacy <root> [--apply]')
         process.exit(1)
     }
   } catch (e) {

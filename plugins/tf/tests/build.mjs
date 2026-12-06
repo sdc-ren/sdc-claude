@@ -26,7 +26,7 @@ test('Claude Code: the Workflow script starts with its meta, as the Workflow too
 test('every shared command and role is built for Claude Code', () => {
   const out = Object.keys(claude())
   for (const n of ['build', 'qc', 'review', 'e2e', 'address-review', 'status', 'clean']) assert.ok(out.includes(`skills/${n}/SKILL.md`), n)
-  for (const r of ['pm', 'lead', 'dev', 'tester', 'reviewer']) assert.ok(out.includes(`agents/${r}.md`), r)
+  for (const r of ['pm', 'architect', 'qa', 'lead', 'dev', 'tester', 'reviewer']) assert.ok(out.includes(`agents/${r}.md`), r)
 })
 
 test('Codex: .codex-plugin/plugin.json, hooks.json and the skills\' openai.yaml are what hosts/codex/build.mjs writes', () => {

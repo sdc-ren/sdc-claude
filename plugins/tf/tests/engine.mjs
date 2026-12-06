@@ -50,7 +50,8 @@ async function sim(pm, answer = std, extra = {}) {
     prompts[o.label] = prompt
     return answer(o.label, prompt)
   }
-  const args = { root: '/r', slug: 'T-1', dir: '/r/.pipeline/T-1', scripts: '/s', config: '/c', mode: 'build', worktreePaths: { be: '/wt/be', fe: '/wt/fe', mobile: '/wt/mobile' }, ...extra }
+  // planned: the planning team of an M/L task already ran — most scenarios test what comes after it.
+  const args = { root: '/r', slug: 'T-1', dir: '/r/.pipeline/T-1', scripts: '/s', config: '/c', mode: 'build', planned: true, worktreePaths: { be: '/wt/be', fe: '/wt/fe', mobile: '/wt/mobile' }, ...extra }
   const parallel = (fns) => Promise.all(fns.map(f => f()))
   const budget = { total: 0, remaining: () => 1e9, spent: () => 0 }
   const out = await runEngine(args, agent, parallel, () => {}, (m) => logs.push(m), budget)
@@ -150,7 +151,7 @@ test('an unclear brief goes back to the user before anything runs', async () => 
   expect(answered.pmPrompts[0]).toContain('never ask those again')
   // not mid-run, not with --assume, not a fourth time
   const mid = await sim([D(withCases, 'S'), ask, ask])
-  expect(mid.out.question).toContain('only for the first decision of a run')
+  expect(mid.out.question).toContain('before the first dev job')
   expect((await sim([ask, ask], std, { flags: { assume: true } })).out.question).toContain('--assume')
   expect((await sim([ask, ask], std, { clarifyRound: 3 })).out.question).toContain('already answered questions 3 times')
 })
@@ -219,16 +220,18 @@ test('size L: the design and the plan go to the user before the first job', asyn
   expect(r.out.design).toBe('/r/.pipeline/T-1/design.md')
   expect(r.ran).toEqual(['J0 reviewer:plan(opus)'])
   expect(r.prompts['J0 reviewer:plan']).toContain('/r/.pipeline/T-1/design.md')
-  expect(r.pmPrompts[0]).toContain('write design.md before plan.md')
+  expect(r.pmPrompts[0]).toContain('the run stops before the first dev job')
+  expect(r.out.testPlan).toBe('/r/.pipeline/T-1/test-plan.md')
   // approved, or --assume: it runs; and the lead is asked for its approach
   const ok1 = await sim([big, pack(4), close], std, { approved: true })
   expect(ok1.out.status).toBe('done')
   expect(ok1.prompts['J1 lead:be']).toContain('## Approach')
   expect((await sim([big, pack(4), close], std, { flags: { assume: true } })).out.status).toBe('done')
-  // M does not stop, and its plan check is not pointed at a design file
+  // M does not stop; its plan check reads what the PM, the architect and QA wrote
   const m = await sim([oneRepo, pack(4), close])
   expect(m.out.status).toBe('done')
-  expect(m.prompts['J0 reviewer:plan']).not.toContain('design.md')
+  expect(m.prompts['J0 reviewer:plan']).toContain('/r/.pipeline/T-1/test-plan.md')
+  expect(m.prompts['J0 reviewer:plan']).toContain('→ requirements | design | plan | cases')
   expect(m.prompts['J1 lead:be']).not.toContain('## Approach')
   // a plan-check point is settled first, then the user still sees the design
   const pts = await sim([big, { ...big, planKept: [] }], l => (l === 'J0 reviewer:plan' ? ok('NEEDS-WORK', { issues: ['PP1: "x" — y'] }) : std(l)))
@@ -466,4 +469,103 @@ test('jobs are pointed at the config sections of their role; e2e PM turns at doc
   expect(r.prompts['J3 tester:be']).toContain('task.mjs config /r --role tester')
   const e = await sim([{ decision: 'cases', size: 'S', note: 'n', caseIds: ['TC1'], questions: [], missingSpecs: [], target: 'local' }], std, { mode: 'e2e' })
   expect(e.pmPrompts[0]).toContain('/s/../docs/pm-e2e.md')
+})
+
+// ── Planning team (M/L): the architect designs and plans, QA reads the ticket on its own and writes the cases ──
+const planTeam = (n = 1, size = 'M') => D([J(`J${n}`, 'architect', 'all', 1, 'design', 'sonnet'), J(`J${n + 1}`, 'qa', 'all', 2, 'cases', 'haiku')], size)
+
+test('M/L: the planning team runs first, on opus (architect) and sonnet at least (qa), then the plan check and the code', async () => {
+  const code = D([J('J3', 'dev', 'be', 1), J('J4', 'reviewer', 'be', 2), J('J5', 'tester', 'be', 3)])
+  const r = await sim([planTeam(), code, pack(6), close], std, { planned: false })
+  expect(r.out.status).toBe('done')
+  expect(r.ran.slice(0, 3)).toEqual(['J1 architect:all(opus)', 'J2 qa:all(sonnet)', 'J0 reviewer:plan(opus)'])
+  expect(r.prompts['J1 architect:all']).toContain('PLANNING — architect')
+  expect(r.prompts['J1 architect:all']).toContain('/r/.pipeline/T-1/requirements.md')
+  expect(r.prompts['J2 qa:all']).toContain('BEFORE /r/.pipeline/T-1/requirements.md')
+  expect(r.pmPrompts[0]).toContain('may run first or beside them')
+})
+
+test('M/L: no code job and no approval before the planning team; a planned relaunch skips it', async () => {
+  const noPlan = await sim([oneRepo, oneRepo], std, { planned: false })
+  expect(noPlan.out.status).toBe('escalate')
+  expect(noPlan.out.question).toContain('the plan is not written yet')
+  expect(noPlan.ran).toEqual([])
+  const approve = await sim([{ decision: 'approve', size: 'L', note: 'n' }, { decision: 'approve', size: 'L', note: 'n' }], std, { planned: false, flags: { approve: true } })
+  expect(approve.out.question).toContain('the plan is not written yet')
+  // the planning team must have finished: a blocked architect is not a plan
+  const blocked = await sim([planTeam(), oneRepo, oneRepo], (l) => (l.includes('architect') ? { status: 'blocked', verdict: 'NONE', summary: 'no access' } : std(l)), { planned: false })
+  expect(blocked.ran).toEqual(['J1 architect:all(opus)'])
+  expect(blocked.out.question).toContain('the plan is not written yet')
+  // XS/S plan without it
+  expect((await sim([D(withCases, 'S'), D([J('J4', 'reviewer', 'be', 1, 'PACKAGE')], 'S'), close], std, { planned: false })).out.status).toBe('done')
+  // a later M round (a QC fix) runs without the team; a later L round still needs it
+  expect((await sim([oneRepo, pack(4), close], std, { planned: false, round: 2 })).out.status).toBe('done')
+  const lateL = await sim([D(oneRepo.jobs, 'L'), D(oneRepo.jobs, 'L')], std, { planned: false, round: 2 })
+  expect(lateL.out.question).toContain('the plan is not written yet')
+  const later = await sim([escalate], std, { planned: false, round: 2 })
+  expect(later.pmPrompts[0]).toContain('on M this round: only when it changes the design')
+  // and may still call it
+  expect((await sim([planTeam(), oneRepo, pack(6), close].map((x, i) => (i === 1 ? D([J('J3', 'dev', 'be', 1), J('J4', 'reviewer', 'be', 2), J('J5', 'tester', 'be', 3)]) : x)), std, { planned: false, round: 2 })).out.status).toBe('done')
+  // the handoff result says whether the team ran, so the relaunch does not plan twice
+  expect((await sim([oneRepo, pack(4), close], std, { planned: true })).out.status).toBe('done')
+})
+
+test('the planning team: M/L only, alone in its dispatch, repo all, qa after the architect', async () => {
+  const rejected = async (d, extra = {}) => (await sim([d, d], std, { planned: false, ...extra })).out.question
+  expect(await rejected(planTeam(1, 'S'))).toContain('the planning team is for M/L tasks')
+  expect(await rejected(D([...planTeam().jobs, J('J3', 'dev', 'be', 3)]))).toContain('shares a dispatch with the planning team')
+  expect(await rejected(D([J('J1', 'architect', 'all', 1), J('J2', 'qa', 'all', 1)]))).toContain('put it in a later group')
+  expect(await rejected(D([J('J1', 'architect', 'be', 1)]))).toContain('repo "all"')
+  expect(await rejected(D([J('J1', 'architect', 'all', 1), J('J2', 'architect', 'all', 2)]))).toContain('one architect job per dispatch')
+  expect(await rejected(planTeam(), { mode: 'feedback' })).toContain('not allowed in mode feedback')
+  // setup may join the planning dispatch
+  const withSetup = await sim([D([J('J1', 'setup', 'all', 1), ...planTeam(2).jobs]), escalate], std, { planned: false })
+  expect(withSetup.ran).toEqual(['J1 setup:all(haiku)', 'J2 architect:all(opus)', 'J3 qa:all(sonnet)'])
+})
+
+test('planning team questions: the PM judges them on opus and may still ask the user; after a code job it may not', async () => {
+  const ask = { decision: 'clarify', size: 'M', note: 'PO rule', questions: [{ id: 'Q1', question: 'Recompute after lock?', quote: '"khóa"', options: ['yes', 'no'], assume: 'no' }] }
+  const points = { architect: 'AQ1 — recompute after lock? · options: yes / no', qa: 'QG1 — ticket: "cả app" · requirements: web only' }
+  const asks = (l) => {
+    const who = Object.keys(points).find((k) => l.includes(`${k}:`))
+    return who ? ok('NEEDS-WORK', { issues: [points[who]] }) : std(l)
+  }
+  const r = await sim([planTeam(), ask], asks, { planned: false })
+  expect(r.out.status).toBe('clarify')
+  expect(r.pmModels).toEqual(['opus', 'opus'])
+  expect(r.pmPrompts[1]).toContain('AQ1')
+  expect(r.pmPrompts[1]).toContain('QG1')
+  // a NEEDS-WORK from the architect does not stop QA: its questions are for the PM, not a failed job
+  expect(r.ran).toEqual(['J1 architect:all(opus)', 'J2 qa:all(sonnet)'])
+})
+
+test('plan-check points fixed by the planning team: no early question to the user, no second check', async () => {
+  const points = (l) => (l === 'J0 reviewer:plan' ? ok('NEEDS-WORK', { issues: ['PP1: "web admin too" — no fe section → plan'] }) : std(l))
+  const code = (n) => D([J(`J${n}`, 'dev', 'be', 1), J(`J${n + 1}`, 'reviewer', 'be', 2), J(`J${n + 2}`, 'tester', 'be', 3)])
+  const r = await sim([planTeam(), code(3), { ...D([J('J3', 'architect', 'all', 1, 'PP1')]), planKept: [] }, { ...code(4), planKept: [] }, pack(7), close], points, { planned: false })
+  expect(r.out.status).toBe('done')
+  expect(r.ran.filter((x) => x.startsWith('J0'))).toEqual(['J0 reviewer:plan(opus)'])
+  expect(r.ran).toContain('J3 architect:all(opus)')
+  expect(r.pmPrompts[2]).toContain('dispatching the architect or qa')
+  // a point the PM keeps is asked with the code dispatch, not with the fix of another point
+  const kept = await sim([planTeam(), code(3), { ...D([J('J3', 'qa', 'all', 1, 'PP2')]), planKept: ['PP1 — admin is the mobile role'] }, { ...code(4), planKept: ['PP1 — admin is the mobile role'] }], points, { planned: false })
+  expect(kept.out.status).toBe('approve')
+  expect(kept.out.planOpen).toEqual(['PP1 — admin is the mobile role'])
+  expect(kept.ran).toContain('J3 qa:all(sonnet)')
+})
+
+test('qc on a task taken over from another dev: reproduce first, then the planning team, then the dev job', async () => {
+  const repro = D([J('J1', 'setup', 'all', 1), J('J2', 'tester', 'be', 2, 'reproduce C1, C2', 'sonnet', 'C1, C2')])
+  const code = D([J('J5', 'dev', 'be', 1), J('J6', 'reviewer', 'be', 2), J('J7', 'tester', 'be', 3)])
+  const r = await sim([repro, planTeam(3), code, pack(8), close], std, { planned: false, mode: 'qc' })
+  expect(r.out.status).toBe('done')
+  expect(r.ran.slice(0, 5)).toEqual(['J1 setup:all(haiku)', 'J2 tester:be(sonnet)', 'J3 architect:all(opus)', 'J4 qa:all(sonnet)', 'J0 reviewer:plan(opus)'])
+  // the reproduction may also run beside the team, and a question it raises can still go to the user
+  const beside = await sim([D([J('J1', 'tester', 'be', 1, 'reproduce C1', 'sonnet', 'C1'), ...planTeam(2).jobs]), escalate], std, { planned: false, mode: 'qc' })
+  expect(beside.ran).toEqual(['J1 tester:be(sonnet)', 'J2 architect:all(opus)', 'J3 qa:all(sonnet)'])
+  const ask = { decision: 'clarify', size: 'M', note: 'n', questions: [{ id: 'Q1', question: 'Which rule?', quote: '"sai"', options: ['a', 'b'], assume: 'a' }] }
+  expect((await sim([repro, ask], std, { planned: false, mode: 'qc' })).out.status).toBe('clarify')
+  // a FLOWS job is not a reproduction: it waits for the plan
+  const flows = await sim([D([J('J1', 'tester', 'be', 1, 'FLOWS'), ...planTeam(2).jobs]), escalate], std, { planned: false, mode: 'qc' })
+  expect(flows.logs.join('\n')).toContain('tester FLOWS) shares a dispatch with the planning team')
 })

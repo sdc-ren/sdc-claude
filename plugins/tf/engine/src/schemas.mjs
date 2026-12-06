@@ -12,7 +12,7 @@ export const DISPATCH = {
     target: { type: 'string', description: 'decision=cases: the target you propose (local, dev, …), as written in cases.md.' },
     questions: {
       type: 'array',
-      description: 'decision=clarify (first decision of a run only, before plan.md): what the brief leaves open and an answer would change what gets built. In e2e the questions go with decision=cases instead, each naming the cases it affects.',
+      description: 'decision=clarify (before the first dev job of a run — e.g. after the planning team or a qc reproduction raised a business point the user must answer): what the brief leaves open and an answer would change what gets built. In e2e the questions go with decision=cases instead, each naming the cases it affects.',
       items: {
         type: 'object',
         required: ['id', 'question', 'quote', 'options', 'assume'],
@@ -39,7 +39,7 @@ export const DISPATCH = {
         required: ['id', 'role', 'repo', 'model', 'group', 'brief', 'doneWhen'],
         properties: {
           id: { type: 'string', description: 'J<n>, continuing the numbering in board.md' },
-          role: { type: 'string', enum: ['setup', 'dev', 'tester', 'reviewer'] },
+          role: { type: 'string', enum: ['setup', 'architect', 'qa', 'dev', 'tester', 'reviewer'], description: 'architect and qa: the planning team of an M/L build/qc task (pm.md "Planning team"), repo "all".' },
           repo: { type: 'string', description: 'config repo key, or "all" for setup/tester across repos' },
           model: { type: 'string', enum: MODELS },
           modelWhy: { type: 'string', description: 'Only when you pick a model above the default for the role (pm.md "Models"): one line why. A setup job runs on haiku without it.' },
@@ -78,7 +78,7 @@ export const REPORT = {
     status: { type: 'string', enum: ['done', 'blocked', 'failed'] },
     verdict: { type: 'string', enum: ['NONE', 'PASS', 'FAIL', 'SHIP', 'NEEDS-WORK', 'BLOCK'], description: 'tester: PASS|FAIL · reviewer: SHIP|NEEDS-WORK|BLOCK · others: NONE' },
     summary: { type: 'string', description: 'At most 5 lines.' },
-    issues: { type: 'array', items: { type: 'string' }, description: 'Stable ids: IB<n> (tester), QP<n> [P0-P2] (reviewer), IMPACT<n> (reviewer gate: a user of the changed code with no case — for the tester), RISK<n>.' },
+    issues: { type: 'array', items: { type: 'string' }, description: 'Stable ids: IB<n> (tester), QP<n> [P0-P2] (reviewer), IMPACT<n> (reviewer gate: a user of the changed code with no case — for the tester), RISK<n>, AQ<n> (architect: a business question for the PM), QG<n> (qa: a gap between the ticket and requirements.md).' },
     cases: { type: 'array', items: { type: 'string' }, description: 'tester: "case | PASS|Failed — BUG: impact|Not tested — reason | evidence files"' },
     repo: { type: 'string' },
     prUrl: { type: 'string' },

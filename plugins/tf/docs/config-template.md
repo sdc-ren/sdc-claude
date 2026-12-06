@@ -5,7 +5,7 @@ Keep sections short; link to longer docs instead of copying them.
 
 ## Language (the plugin reads this per workspace; nothing in CLAUDE.md is needed)
 - Report language: <en | vi | …> — what tf tells you: questions, approval summary, reports, escalations, in short
-  bullets. Files agents read (`plan.md`, `board.md`, `HANDOFF.md`, job reports) are always English.
+  bullets. Files agents read (`requirements.md`, `plan.md`, `design.md`, `test-plan.md`, `board.md`, `HANDOFF.md`, job reports) are always English.
 - Writing language: <en | vi | …> — commits, PRs, reviews, ticket comments (the plugin's `guidelines/`).
 
 ## Repos (the PM inspects every one and picks what the task touches)

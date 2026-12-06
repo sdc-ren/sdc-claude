@@ -6,7 +6,7 @@ The user approves the test cases before anything runs. Without a snapshot in you
 read, write `cases.md`, return `cases`. No job, no server, no browser.
 
 **Read**, in this order: `ticket.md` (new comments are marked) · the previous round's plan
-`history/r<n-1>/plan.md` (`## Cases`, `## Coverage`, `## Contract`) if there is one · `HANDOFF.md` · `flows.json`
+`history/r<n-1>/test-plan.md` (`## Cases`, `## Coverage`) and `history/r<n-1>/plan.md` (`## Contract`; rounds before 1.39 kept the cases there too) if there is one · `HANDOFF.md` · `flows.json`
 (which cases already have flows) · the PR diff (`gh pr diff <url> --name-only`, then the UI files it touches) ·
 `specs/` · a QC test-case list when the brief has one (a sheet, a file, a comment).
 

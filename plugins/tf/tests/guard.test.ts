@@ -49,6 +49,25 @@ test('a tester edits its flows, never repo code in a task worktree', () => {
   expect(refuse(job, 'Write', { file_path: 'C:\\r\\.worktrees\\T-1\\backend\\x.ts' })).toContain('never edits repo code')
 })
 
+test('the planning team writes only its own files in the task folder', () => {
+  const ar = parseJob('Job J1 · role architect · repo all\n', 'tf:architect')!
+  const qa = parseJob('Job J2 · role qa · repo all\n', 'tf:qa')!
+  const T = '/r/.pipeline/T-1/'
+  expect(refuse(ar, 'Write', { file_path: `${T}design.md` })).toBe('')
+  expect(refuse(ar, 'Edit', { file_path: `${T}plan.md` })).toBe('')
+  expect(refuse(ar, 'Write', { file_path: `${T}jobs/J1-architect-all.md` })).toBe('')
+  expect(refuse(ar, 'Edit', { file_path: `${T}requirements.md` })).toContain('not requirements.md')
+  expect(refuse(ar, 'Write', { file_path: `${T}test-plan.md` })).toContain('not test-plan.md')
+  expect(refuse(ar, 'Edit', { file_path: '/r/.worktrees/T-1/backend/a.ts' })).toContain('never edits repo code')
+  expect(refuse(qa, 'Write', { file_path: `${T}test-plan.md` })).toBe('')
+  expect(refuse(qa, 'Edit', { file_path: `${T}design.md` })).toContain('not design.md')
+  expect(refuse(qa, 'Bash', { command: `echo x >> ${T}plan.md` })).toContain('not plan.md')
+  expect(refuse(qa, 'Bash', { command: `cat ${T}plan.md > /tmp/x` })).toBe('')
+  expect(refuse(ar, 'Bash', { command: `cat > ${T}jobs/J1-architect-all.md <<'EOF'\nx\nEOF` })).toBe('')
+  expect(refuse(ar, 'Bash', { command: `cd ${T} && cat > board.md <<EOF` })).toContain('not board.md')
+  expect(refuse(ar, 'Bash', { command: 'sed -i s/a/b/ /r/.worktrees/T-1/backend/a.ts' })).toContain('never edits repo code')
+})
+
 test('Windows paths: either separator, any case', () => {
   const wt = 'C:\\Users\\me\\ws\\.worktrees\\T-1\\backend'
   const m = parseJob(`Job J2b · role dev (member of J2) · repo be\nWorktree: ${wt}\nSHARED WORKTREE: J2a. Your files (edit nothing else): src/c.ts. Their files (do not touch): src\\s.ts. Follow dev.md\n`, 'tf:dev')!

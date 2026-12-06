@@ -56,7 +56,7 @@ if (reaperInstalled()) check('no background cleanup job', false, 'a job of an ol
 
 // Claude setup
 const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const agents = ['pm', 'lead', 'dev', 'tester', 'reviewer'].filter((a) => !existsSync(join(PLUGIN, 'agents', `${a}.md`)))
+const agents = ['pm', 'architect', 'qa', 'lead', 'dev', 'tester', 'reviewer'].filter((a) => !existsSync(join(PLUGIN, 'agents', `${a}.md`)))
 check('plugin agents tf:pm/lead/dev/tester/reviewer', !agents.length, agents.length ? `missing: ${agents.join(', ')}` : '')
 const gl = ['git', 'pr-description', 'pr-review', 'review-standard', 'ticket-comment', 'e2e-testing'].filter((g) => !existsSync(join(PLUGIN, 'guidelines', `${g}.md`)))
 check('plugin guidelines', !gl.length, gl.length ? `missing: ${gl.join(', ')}` : '')

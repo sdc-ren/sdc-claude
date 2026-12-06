@@ -4,6 +4,39 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.39.0] — 2026-12-06
+
+### Added
+- **The planning team for M/L tasks: `tf:architect` and `tf:qa`.** The PM no longer designs, plans micro-tasks
+  and writes cases on its own. It writes `requirements.md`, then dispatches one architect job and, after it,
+  one qa job — alone, before any code job:
+  - `tf:architect` (opus) reads the code in depth and writes `design.md` and `plan.md` (micro-tasks per repo,
+    the contract). It looks hardest for neighbours: every caller of what changes, and the same data on another
+    platform, branch, screen or entry path. A business point it cannot settle goes to the PM as `AQ<n>`.
+  - `tf:qa` (sonnet at least) reads the ticket on its own before the requirements, reports each gap as
+    `QG<n>`, then writes `test-plan.md`: cases with data and expected result (limits, modes, neighbours, other
+    platforms and branches, long and empty data, roles, lifecycle) and coverage `R<n> → micro-tasks → cases`.
+  The PM judges their points on opus, may still ask the user (`clarify` is allowed until the first dev job
+  has run), and sends a change back to its owner as a job. XS/S tasks are unchanged: the PM writes the
+  plan and the few cases itself.
+
+### Changed
+- **Plan files split by owner.** `requirements.md` (approval summary, R/X — the PM), `design.md` and `plan.md`
+  (the architect on M/L, the PM on XS/S), `test-plan.md` (cases, coverage — QA on M/L, the PM on XS/S). The
+  guard holds the architect and QA to their own files (plus job reports and `tmp/`) and out of repo code.
+- **The plan check runs before the first dev job**, not on the PM's first decision, reads all four files and
+  names the owner of each point. The size-L approval shows them before the first dev job. Setup and, in qc,
+  the tester reproducing the reported cases may run before the planning team or beside it — on a task taken
+  over from another dev, a bug that does not reproduce needs no design. On such a task (no `design.md` yet)
+  the architect reads the open PR's diff and writes the design as built before designing the fixes; QA turns
+  each reported bug into a case and checks around it (other platform and branch, neighbours, long and empty data). `planKept` counts
+  only with the decision that starts the code.
+- The executor refuses a dev job or an approval on an L round, or on round 1 of an M task, before an architect
+  and a qa job finished in the run (or the user approved the plan, or a handoff relaunch passes `planned`). A
+  later M round — usually a QC fix — calls them only when it changes the design or needs new cases, so a fix
+  round does not pay for planning it does not need. Metrics have `architect` and `qa`
+  columns; `task.mjs config --role architect|qa` gives their config sections.
+
 ## [1.38.0] — 2026-12-05
 
 ### Removed
