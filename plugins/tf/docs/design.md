@@ -23,11 +23,13 @@ session (orchestrator, has Bash)            executor (engine/src; no fs — the 
 The PM is stateless between turns: it re-reads `board.md` (its own ledger) and the job reports it
 names. That makes resume free — relaunch, the PM reads the board and continues.
 
-## Roles (`agents/*.md` → `tf:pm`, `tf:lead`, `tf:dev`, `tf:tester`, `tf:reviewer`)
+## Roles (`agents/*.md` → `tf:pm`, `tf:architect`, `tf:qa`, `tf:lead`, `tf:dev`, `tf:tester`, `tf:reviewer`)
 
 | Role | Owns | Never |
 |---|---|---|
-| `tf:pm` | plan, board, HANDOFF, ticket-comment draft; picks jobs, roles, models, size | edits repo code, runs tests |
+| `tf:pm` | requirements, board, HANDOFF, ticket-comment draft; questions to the user; picks jobs, roles, models, size; on XS/S also plan and test plan | edits repo code, runs tests; on M/L edits the design, plan or test plan |
+| `tf:architect` | M/L: design.md and plan.md (neighbours, contract, micro-tasks); business questions go to the PM (`AQ<n>`) | edits repo code, requirements or cases; talks to the user |
+| `tf:qa` | M/L: reads the ticket on its own, reports gaps against the requirements (`QG<n>`), writes test-plan.md (cases, coverage) | runs the app, edits code, requirements or design |
 | `tf:lead` | one repo's dev job: does it alone, or splits it among ≤ 3 members (disjoint files, agreed interfaces), merges, makes the repo build, one report to the PM | commits, judges its own work |
 | `tf:dev` | member of a lead's team: its own files and micro-tasks; reports to the lead | commits, edits another member's files |
 | `tf:tester` | e2e flows (`flows/`), evidence, verdicts | edits repo code |
@@ -40,8 +42,8 @@ The roster is a menu. The PM uses the fewest roles that satisfy the hard rules.
 
 | Command | Mode | Allowed roles | Ends with |
 |---|---|---|---|
-| `/tf:build <anything>` | build | setup, dev, tester, reviewer | PR(s) ready |
-| `/tf:qc <task>` | qc | setup, dev, tester, reviewer | existing PR updated (or new PR if merged) |
+| `/tf:build <anything>` | build | setup, architect, qa (M/L), dev, tester, reviewer | PR(s) ready |
+| `/tf:qc <task>` | qc | setup, architect, qa (M/L), dev, tester, reviewer | existing PR updated (or new PR if merged) |
 | `/tf:address-review <task\|PR> [--check]` | feedback | setup, dev, tester, reviewer (none with `--check`) | triage, fixes pushed to the same PR, reply drafts |
 | `/tf:review <PR\|task>` | review | setup, reviewer | static review report + PR comment draft |
 | `/tf:e2e <PR\|task> [--cases a,b]` | e2e | setup, tester (only on approved cases) | cases.md to approve, then evidence + ticket comment draft |
@@ -83,9 +85,14 @@ them in its prompt on turn 1 and after a rejection, generated from the same cons
 **The plan**
 8a. Clarify: as the first decision of a run the PM may return `clarify` with questions instead of a plan; the
     run ends with status `clarify`, the orchestrator asks the user, writes the answers into `ticket.md` and
-    relaunches. Rejected once a job has run, with `--assume`, or after 3 rounds (the PM assumes or escalates).
-9. Plan check (build/qc, size M/L): before the PM's first dispatch or `approve` is executed, `tf:reviewer`
-   reads `ticket.md` and `plan.md` once, on the PM's model (`jobs/J0-reviewer-plan.md`). It cannot block: with
+    relaunches. Rejected once a code job has run (the planning team may have run), with `--assume`, or after 3
+    rounds (the PM assumes or escalates).
+8b. Planning team (build/qc, size M/L): `architect` and `qa` jobs run only on M/L, alone in their dispatch
+    (setup may join), repo `all`, qa in a later group than the architect; the architect runs on opus, qa on
+    sonnet at least. No dev job on M/L until an architect job and a qa job finished in this run (or the user
+    approved the plan in an earlier run).
+9. Plan check (build/qc, size M/L): before the PM's first code dispatch or `approve` is executed, `tf:reviewer`
+   reads `ticket.md` against `requirements.md`, `design.md`, `plan.md` and `test-plan.md` once, on the PM's model (`jobs/J0-reviewer-plan.md`). It cannot block: with
    points, the PM gets them next turn and fixes the plan or records why it stands, returning `planKept` for
    the points it did not take. Any `planKept` entry stops the run with status `approve`, so the user settles
    the disagreement before a job starts.
@@ -158,8 +165,10 @@ stopped. A guard violation puts the next PM turn on opus.
   ticket.md        the brief in force: request, source, clarifications, comments since the last round   read by PM
   ticket-history.md  earlier rounds' comments and round blocks, verbatim   opened only to quote
   HANDOFF.md       ≤ 80 lines, rewritten by PM at close             read FIRST every round
-  plan.md          current round: requirements, (M) design, micro-tasks, contract, cases (PM)   jobs read their section
-  design.md        size L only: data, neighbours, interfaces, decisions, flow, risks (PM); kept across rounds
+  requirements.md  current round: approval summary, requirements R<n> / X<n> (PM)   every job
+  plan.md          current round: micro-tasks per repo, contract (architect on M/L, PM on XS/S)   jobs read their section
+  design.md        M/L: data, neighbours, interfaces, decisions (+ flow, risks on L) (architect); kept across rounds
+  test-plan.md     current round: cases with data and expected result, coverage (qa on M/L, PM on XS/S)   testers, gate
   board.md         PM ledger: dispatches, results, assumptions, open issues
   journal.md       append-only, 1–3 lines per job (each agent)      grep only
   jobs/J<n>-<role>-<repo>.md   brief + report (the job's agent)     PM

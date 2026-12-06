@@ -18,6 +18,8 @@ export const ROLE_SECTIONS = {
   dev: ['Repos', 'Excluded', 'Read-only zones', 'Test policy', 'Team agreements', 'Checks', 'Tool-touched files', 'Knowledge'],
   tester: ['Flows', 'Servers', 'Test policy', 'Knowledge'],
   reviewer: ['Repos', 'Excluded', 'Read-only zones', 'Test policy', 'Team agreements', 'Checks', 'Tool-touched files', 'Knowledge'],
+  architect: ['Repos', 'Excluded', 'Read-only zones', 'Test policy', 'Team agreements', 'Knowledge', 'Sources', 'Design & artifacts'],
+  qa: ['Repos', 'Test policy', 'Flows', 'Knowledge', 'Sources'],
 }
 export function configSections(root, names) {
   const file = configPath(root)

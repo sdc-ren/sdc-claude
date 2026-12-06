@@ -20,7 +20,7 @@
 //   rt.budget { total, remaining() } (total 0 = no budget). A host whose script runner gives these as globals
 //   gets a bundle written around this function (hosts/<agent>/build.mjs); other hosts pass their own.
 // Model names are tiers: haiku = small, sonnet = medium, opus = large; a host maps them to its own models.
-import { CODE_MODES, DONE_STATUS, FAST_FILES, MAX_CLARIFY, MAX_DEV_PER_REPO, MAX_GROUP, MAX_JOBS, MAX_MEMBERS, MAX_TURNS, MODELS, RESERVE, ROLES } from './limits.mjs'
+import { CODE_MODES, DONE_STATUS, FAST_FILES, MAX_CLARIFY, MAX_DEV_PER_REPO, MAX_GROUP, MAX_JOBS, MAX_MEMBERS, MAX_TURNS, MODELS, PLANNERS, RESERVE, ROLES } from './limits.mjs'
 import { DISPATCH, LEAD, REPORT } from './schemas.mjs'
 
 export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
@@ -45,7 +45,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   if (mode === 'e2e' && A.approved && !snapshot) return { status: 'error', note: 'e2e: approved without a snapshot — approve the cases with cases.mjs approve and pass snapshot (+ runScope)' }
   if (snapshot && !runScope.length) return { status: 'error', note: 'e2e: a snapshot needs runScope (cases.mjs scope) — the ids this run must give a result for' }
   // Agents read each other in English (fewer tokens than accented text, one language next to code); only what a person reads changes language.
-  const langRule = `Languages: every .pipeline file agents read is English — plan.md, board.md, journal.md, HANDOFF.md, briefs, notes, job reports, issues (quotes of the brief stay verbatim). Report language ${lang} only for what the user reads: questions, scope, assumptions, plan.md "## Approval summary", review.md, the close summary — short bullets, one point per line, no explanation. Writing language ${writingLang} for commits, PR body, review replies, ticket comments, cases.md and case labels, per ${S}/../guidelines/ (git.md, pr-description.md, pr-review.md, ticket-comment.md, e2e-testing.md).`
+  const langRule = `Languages: every .pipeline file agents read is English — requirements.md, plan.md, design.md, test-plan.md, board.md, journal.md, HANDOFF.md, briefs, notes, job reports, issues (quotes of the brief stay verbatim). Report language ${lang} only for what the user reads: questions, scope, assumptions, requirements.md "## Approval summary", review.md, the close summary — short bullets, one point per line, no explanation. Writing language ${writingLang} for commits, PR body, review replies, ticket comments, cases.md and case labels, per ${S}/../guidelines/ (git.md, pr-description.md, pr-review.md, ticket-comment.md, e2e-testing.md).`
   const budgetLow = () => budget.total && budget.remaining() < RESERVE
   // Cost and timing are measured after the run from the agents' transcripts (scripts/metrics.mjs); the
   // workflow budget is one shared counter, so a per-job difference is wrong as soon as two jobs run in parallel.
@@ -79,9 +79,17 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
 
   // ── Guards ───────────────────────────────────────────────────────────────────
   const isPackage = (j) => /^\s*PACKAGE\b/.test(j.brief || '')
-  // A tester job whose brief starts with FLOWS only writes flows (from plan.md cases + contract) while the dev
+  // A tester job whose brief starts with FLOWS only writes flows (from test-plan.md cases + the contract) while the dev
   // works. It judges nothing: verdict NONE, never counts as a test, may share a group with the dev.
   const isFlows = (j) => j.role === 'tester' && /^\s*FLOWS\b/.test(j.brief || '')
+  // The planning team of an M/L build/qc task: the architect writes design.md + plan.md, then qa writes
+  // test-plan.md. They run alone (setup may join), before any code job; the PM reads their questions first.
+  const isPlanner = (j) => PLANNERS.includes(j.role)
+  const codeDispatch = (d) => (d.jobs || []).some((j) => !isPlanner(j) && j.role !== 'setup')
+  const PLANNED_MODES = ['build', 'qc']
+  const finished = (role) => ledger.some((x) => x.job.role === role && x.report && x.report.status === 'done')
+  // planned (arg): a relaunch after a handoff whose run had already finished the planning team.
+  const planned = () => !!A.approved || !!A.planned || (finished('architect') && finished('qa'))
   // A job that did not finish, or a reviewer gate asking for changes: later groups (the tester) would judge
   // code that is about to change, so they are skipped and the PM re-plans. Same for a tester that did not PASS
   // in a code mode: a PACKAGE job in a later group would commit and push code that just failed.
@@ -162,6 +170,24 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     }
     const ids = jobs.map((j) => j.id)
     if (new Set(ids).size !== ids.length) return 'duplicate job ids in one dispatch'
+    const planners = jobs.filter(isPlanner)
+    const sz0 = d.size || size
+    if (planners.length) {
+      const p0 = planners[0]
+      if (!['M', 'L'].includes(sz0)) return `${p0.id} (${p0.role}): the planning team is for M/L tasks — on ${sz0 || 'an unsized task'} you write plan.md and test-plan.md yourself`
+      const other = jobs.find((j) => !isPlanner(j) && j.role !== 'setup')
+      if (other) return `${other.id} (${other.role}) shares a dispatch with the planning team — dispatch architect and qa (setup may join) alone; code jobs come after you read their reports (pm.md "Planning team")`
+      for (const role of PLANNERS) if (planners.filter((j) => j.role === role).length > 1) return `one ${role} job per dispatch`
+      const notAll = planners.find((j) => j.repo !== 'all')
+      if (notAll) return `${notAll.id} (${notAll.role}) plans the whole task: repo "all"`
+      const ar = planners.find((j) => j.role === 'architect')
+      const qa = planners.find((j) => j.role === 'qa')
+      if (ar && qa && !(qa.group > ar.group)) return `${qa.id} (qa) builds on the architect's design: put it in a later group than ${ar.id}`
+    }
+    // M/L: no code before the planning team has written design, plan and test plan (or the user approved them).
+    const dev0 = jobs.find((j) => j.role === 'dev')
+    if (dev0 && PLANNED_MODES.includes(mode) && ['M', 'L'].includes(sz0) && !planned())
+      return `${dev0.id}: size ${sz0} — no dev job before the planning team: dispatch one architect job (group 1) and one qa job (group 2), alone, and read their reports first (pm.md "Planning team")`
     if (snapshot) {
       for (const j of jobs.filter((x) => x.role === 'tester' && !isFlows(x))) {
         const cs = caseIdsOf(j)
@@ -256,7 +282,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   // ── Job runner ───────────────────────────────────────────────────────────────
   // Agent types: plugin agents are namespaced <plugin>:<name>; override with args.agentPrefix (e.g. 'tf-' for a non-plugin install).
   const AP = typeof A.agentPrefix === 'string' ? A.agentPrefix : 'tf:'
-  const AGENT = { dev: `${AP}dev`, lead: `${AP}lead`, tester: `${AP}tester`, reviewer: `${AP}reviewer` }
+  const AGENT = { dev: `${AP}dev`, lead: `${AP}lead`, tester: `${AP}tester`, reviewer: `${AP}reviewer`, architect: `${AP}architect`, qa: `${AP}qa` }
   const worktreeOf = (repo) => worktrees[repo] || (A.worktreePaths && A.worktreePaths[repo]) || '(see HANDOFF.md / setup report)'
   // Jobs read the config sections of their role, not the whole file (the PM reads it whole).
   const configLine = (role) => `Workspace config for your role: node ${S}/task.mjs config ${root} --role ${role} (add a section name to get one more) — read that, not the whole ${cfg}.\n`
@@ -266,7 +292,15 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     `Return the structured report; reportFile = that path.`
   function jobPrompt(j) {
     return `Job ${j.id} · role ${j.role} · repo ${j.repo}\n${context}\n` + configLine(j.role) + `\n` +
-      `Brief: ${j.brief}\nRead first: ${(j.reads || []).join(', ') || 'plan.md section for your repo'}\nDone when: ${j.doneWhen}\n` +
+      `Brief: ${j.brief}\nRead first: ${(j.reads || []).join(', ') || (isPlanner(j) ? `your role file, then ${dir}/requirements.md` : 'plan.md section for your repo')}\nDone when: ${j.doneWhen}\n` +
+      (j.role === 'architect'
+        ? `PLANNING — architect (size ${size || 'M/L'}): write ${dir}/design.md and ${dir}/plan.md from ${dir}/requirements.md and the code (architect.md). Never write requirements.md, test-plan.md or board.md. ` +
+          `A business point the requirements leave open → issues AQ<n> with options and verdict NEEDS-WORK; never ask the user.\n`
+        : '') +
+      (j.role === 'qa'
+        ? `PLANNING — qa (size ${size || 'M/L'}): read ${dir}/ticket.md, its comments and the attachments BEFORE ${dir}/requirements.md (qa.md "Read the ticket first"); every gap → issues QG<n> quoting the ticket, verdict NEEDS-WORK. ` +
+          `Then write ${dir}/test-plan.md (## Cases, ## Coverage) from the requirements, ${dir}/design.md and ${dir}/plan.md. Never write requirements.md, design.md, plan.md or board.md.\n`
+        : '') +
       (j.repo !== 'all' ? `Worktree: ${worktreeOf(j.repo)} · existing PR: ${prs[j.repo] || 'none'}\n` : '') +
       (j.role === 'setup'
         ? `You provision runtime resources for this task exactly as the workspace config "Provisioning" section says. Reuse everything the task already holds ` +
@@ -411,6 +445,8 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   const rank = (m) => MODELS.indexOf(m)
   function jobModel(j) {
     if (j.role === 'setup' && !j.modelWhy) return 'haiku'
+    if (j.role === 'architect') return 'opus' // the design decides what every later job builds
+    if (j.role === 'qa' && rank(modelOf(j)) < rank('sonnet')) return 'sonnet'
     if (j.role === 'reviewer' && isPackage(j) && rank(modelOf(j)) < rank('sonnet')) return 'sonnet'
     return modelOf(j)
   }
@@ -471,7 +507,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   // PM model: turn 1 is opus (sizing and planning need judgement). After that XS/S tasks run the PM on
   // sonnet; M/L stay on opus. A guard violation puts the PM back on opus for the retry.
   let size = ''
-  // Plan check: on M/L build/qc runs the first plan is read once by tf:reviewer, on the PM's model, against
+  // Plan check: on M/L build/qc runs the plan (requirements, design, plan, test plan) is read once by tf:reviewer, before the first code job, on the PM's model, against
   // the ticket (missing requirements, a repo left out, assumptions the ticket contradicts). It cannot block:
   // the PM fixes plan.md or records why not, once, and the run goes on.
   let planChecked = !['build', 'qc'].includes(mode) || !!A.approved
@@ -486,19 +522,21 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     : ''
   // e2e with approved cases: nothing is left to judge but the dispatch and the reports — sonnet; writing the
   // cases (no snapshot yet) stays on opus.
+  // The turn after the planning team reads its design, plan and cases to start the code: opus too.
   // After turn 1 a PM turn that only reads green reports and dispatches the next group runs on sonnet, whatever
   // the size; one that must judge — a FAIL, a block, a NEEDS-WORK, plan-check points, a stuck job, a rejected
   // decision — runs on opus.
-  const judging = () => !!(violation || planNotes || stuck || last.some((r) => !r.report || r.report.status !== 'done' || ['FAIL', 'NEEDS-WORK', 'BLOCK'].includes(r.report.verdict) || (r.report.blocked || []).length))
+  const judging = () => !!(violation || planNotes || stuck || last.some((r) => !r.report || r.report.status !== 'done' || ['FAIL', 'NEEDS-WORK', 'BLOCK'].includes(r.report.verdict) || (r.report.blocked || []).length || isPlanner(r.job)))
   const pmModel = (turn) => (snapshot ? (violation ? 'opus' : 'sonnet') : turn === 1 || judging() ? 'opus' : 'sonnet')
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
-    if (budgetLow()) return { status: 'handoff', slug, round, mode, note: 'token budget low — relaunch with the same args; the PM resumes from board.md' }
+    if (budgetLow()) return { status: 'handoff', slug, round, mode, planned: planned(), note: 'token budget low — relaunch with the same args plus planned; the PM resumes from board.md' }
     phase('PM')
     const pmPrompt =
       `${context}\n\nPM turn ${turn}/${MAX_TURNS}. Allowed roles in this mode: ${ROLES[mode].join(', ')}.\n` +
       (turn === 1
         ? (A.format === 'old' ? 'This folder has the old layout (STATUS.md/spec.md, no HANDOFF.md): build HANDOFF.md/board.md from them first, keep only what the new round needs.\n' : '') +
-          (A.approved && !snapshot ? 'The user approved plan.md — dispatch it.\n' : '') +
+          (A.approved && !snapshot ? 'The user approved the plan — dispatch it.\n' : '') +
+          (PLANNED_MODES.includes(mode) && !A.approved ? 'Size M/L: write requirements.md, then dispatch the planning team alone — one architect job (group 1), one qa job (group 2) — and read their reports before any code job (pm.md "Planning team"). XS/S: you write plan.md and test-plan.md yourself.\n' : '') +
           (mode === 'e2e'
             ? (snapshot
               ? `The user approved the test cases (${snapshot}). Do NOT analyse the task again: dispatch setup only if this task's resources are missing, then tester job(s) whose "cases" cover the run scope (${runScope.join(', ')}). ` +
@@ -515,12 +553,12 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
             ? `Feedback mode: read ${S}/../docs/pm-feedback.md first (its rules bind this run), then start from HANDOFF.md, board.md, feedback.md (NOT a QC round — do not re-plan ticket cases). Triage every point into feedback-triage.md${flags.check ? ', then return close (check = triage only)' : ', then plan only the fix points'}.\n`
             : 'Start from HANDOFF.md (if present), board.md, ticket.md (new comments are marked), then plan.\n')
         : `Reports from the last dispatch:\n${JSON.stringify(last.map(compact))}\n`) +
-      (planNotes ? `Plan check (${planFile}) — your last decision was NOT executed. Points raised:\n${planNotes}\nFor each point: fix plan.md, or write under board.md Decisions why the plan stands (a point without a ticket quote may be dropped). Then return your decision again, with planKept = one line per point where the plan stays as it was (the user is asked about those before any job runs).\n` : '') +
+      (planNotes ? `Plan check (${planFile}) — your last decision was NOT executed. Points raised:\n${planNotes}\nFor each point: fix it — requirements.md yourself; design, plan or cases by dispatching the architect or qa (alone) with the point ids — or write under board.md Decisions why the plan stands (a point without a ticket quote may be dropped). With the decision that dispatches the code jobs return planKept = one line per point where the plan stays as it was (the user is asked about those before any job runs).\n` : '') +
       (mode === 'feedback' && turn > 1 ? `Feedback mode rules: ${S}/../docs/pm-feedback.md.\n` : '') +
       (stuck ? `STUCK — the run stops after this turn: ${stuck}\nDo not dispatch anything. Update board.md (the two jobs, what they needed), write HANDOFF.md (Status: escalated) and return escalate with the one thing the user must do.\n` : '') +
       (violation ? `REJECTED last decision: ${violation}\nFix it this turn.\n` : '') +
       (turn === 1 || violation ? RULES : '') +
-      (turn === 1 && designGate ? 'Size L: write design.md before plan.md (pm.md "Documents by size"); the run stops after your first decision so the user reads both before any job starts.\n' : '') +
+      (turn === 1 && designGate ? 'Size L: the run stops before the first code job so the user reads requirements.md, design.md, plan.md and test-plan.md (pm.md "Documents").\n' : '') +
       (turn >= MAX_TURNS - 1 ? 'Last turns left: close or escalate now.\n' : '') +
       'Update board.md, then return your decision.'
     const model = pmModel(turn)
@@ -554,7 +592,7 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     if (d.decision === 'clarify') {
       const qs = (d.questions || []).filter((q) => q && q.question)
       violation = flags.assume ? 'the user passed --assume: no questions — decide, and record each guess under Assumptions'
-        : ledger.length ? 'clarify is only for the first decision of a run, before any job — mid-run, decide and record the assumption, or escalate'
+        : ledger.some((x) => !isPlanner(x.job)) ? 'clarify is only for the start of a run, before any job but the planning team — mid-run, decide and record the assumption, or escalate'
         : clarifyRound >= MAX_CLARIFY ? `the user already answered questions ${MAX_CLARIFY} times — assume what is left, or escalate the one point that cannot be assumed`
         : !qs.length ? 'decision=clarify needs at least one question' : ''
       if (!violation) return { status: 'clarify', slug, round, mode, note: d.note, questions: qs, clarifyRound: clarifyRound + 1 }
@@ -565,19 +603,31 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
     }
     // Two readers of the ticket still disagree after the PM answered the plan check: that is the moment to ask
     // the user, before any code is written. A plan the PM corrected, or a clean check, runs straight on.
-    if (planAsked && !A.approved && Array.isArray(d.planKept) && d.planKept.length && (d.decision === 'dispatch' || d.decision === 'approve')) {
+    // A dispatch of the planning team alone (fixing plan-check points) is not the plan yet: the check, the kept
+    // points and the L gate wait for the decision that starts code jobs (or asks for approval).
+    const codeNow = d.decision === 'approve' || (d.decision === 'dispatch' && codeDispatch(d))
+    // M/L: the plan check and the user read the planning team's files, so they must exist first.
+    const sizeNow = d.size || size
+    if (codeNow && PLANNED_MODES.includes(mode) && ['M', 'L'].includes(sizeNow) && !planned()) {
+      violation = (d.decision === 'dispatch' && (d.jobs || []).some(isPlanner) && checkDispatch(d)) || `size ${sizeNow}: the plan is not written yet — dispatch the planning team alone first (one architect job in group 1, one qa job in group 2) and read their reports; code jobs and approval come after (pm.md "Planning team")`
+      strikes++
+      log(`guard: ${violation}`)
+      if (strikes >= 2) return { status: 'escalate', slug, round, mode, question: `PM decision rejected twice by the hard rules: ${violation}` }
+      continue
+    }
+    if (planAsked && !A.approved && Array.isArray(d.planKept) && d.planKept.length && codeNow) {
       log(`plan check: ${d.planKept.length} point(s) kept open by the PM → asking the user`)
       return { status: 'approve', slug, round, mode, note: d.note, scope: d.scope || '', planOpen: d.planKept, planCheck: planFile }
     }
-    planAsked = false
+    if (codeNow) planAsked = false
     planNotes = ''
-    if (!planChecked && (d.decision === 'dispatch' || d.decision === 'approve')) {
+    if (!planChecked && codeNow) {
       planChecked = true
       if (d.scope) log(`scope: ${d.scope}`)
       if (['M', 'L'].includes(d.size)) {
         const pc = await run(
           `Job J0 · role reviewer · PLAN check\n${context}\n\n` +
-            `Brief: PLAN (read ${S}/../docs/reviewer-plan.md first). The PM wrote ${dir}/plan.md${d.size === 'L' ? ` and ${dir}/design.md (size L: the design comes first — a missing or empty design.md is a point)` : ''} from ${dir}/ticket.md; no code exists yet. Check ${d.size === 'L' ? 'both' : 'the plan'} against the ticket and the workspace config. No git, no code edits, do not rewrite the plan.\n` +
+            `Brief: PLAN (read ${S}/../docs/reviewer-plan.md first). From ${dir}/ticket.md the PM wrote ${dir}/requirements.md, the architect ${dir}/design.md and ${dir}/plan.md, QA ${dir}/test-plan.md (a missing or empty one is a point); no code exists yet. Check them against the ticket and the workspace config; end each point with its owner (→ requirements | design | plan | cases). No git, no code edits, do not rewrite the plan.\n` +
             `If ${planFile} already exists, an earlier run of this round checked the plan: RE-CHECK (reviewer-plan.md "Re-check") — read it before you overwrite it, judge its points, and raise a new one only for text the ticket gained since or a missing requirement / left-out repo (kinds 1–2).\n` +
             `Write your report to ${planFile} (heredoc) and append one line: node ${S}/task.mjs journal ${dir} "J0 reviewer plan: <one-line result>". Return the structured report; reportFile = that path; verdict SHIP when you found nothing, NEEDS-WORK otherwise, issues = the points (PP<n>).`,
           { label: 'J0 reviewer:plan', phase: 'PM', model, schema: REPORT, agentType: AGENT.reviewer })
@@ -594,11 +644,11 @@ export async function taskFlow(args, { agent, parallel, phase, log, budget }) {
 
     // Size L (build/qc): the design and the plan are shown to the user before the first job — a wrong design on
     // a large task costs rounds, not minutes. Once per task round; --assume and an earlier approval skip it.
-    if (designGate && (d.decision === 'dispatch' || d.decision === 'approve')) {
+    if (designGate && codeNow) {
       designGate = false
       if (d.size === 'L') {
         log('size L: design.md and plan.md go to the user before any job')
-        return { status: 'approve', slug, round, mode, size: 'L', note: d.note, scope: d.scope || '', design: `${dir}/design.md` }
+        return { status: 'approve', slug, round, mode, size: 'L', note: d.note, scope: d.scope || '', design: `${dir}/design.md`, requirements: `${dir}/requirements.md`, testPlan: `${dir}/test-plan.md` }
       }
     }
 

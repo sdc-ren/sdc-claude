@@ -376,6 +376,8 @@ flowchart LR
     U([You]) -->|"/tf:build PROJ-123"| O["Session<br/>orchestrator"]
     O -->|"one folder, lock,<br/>the brief"| W["Workflow<br/>executor"]
     W <-->|"decisions / reports"| PM{{"tf:pm"}}
+    W --> AR["tf:architect"]
+    W --> QA["tf:qa"]
     W --> D1["tf:lead · be"]
     W --> D2["tf:lead · fe"]
     D1 --> M1["tf:dev · member a"]
@@ -384,7 +386,9 @@ flowchart LR
     W --> R["tf:reviewer"]
     R -->|"ready PR"| GH[("GitHub")]
     T -->|"flows + evidence"| F[(".pipeline/TICKET")]
-    PM -->|"plan, design, board, HANDOFF"| F
+    PM -->|"requirements, board, HANDOFF"| F
+    AR -->|"design, plan"| F
+    QA -->|"test plan"| F
     O -->|"questions, approvals, drafts"| U
 ```
 
@@ -396,9 +400,11 @@ flowchart TD
     B --> C{{"PM reads the brief,<br/>the config and the code"}}
     C -->|"something open that<br/>changes what is built"| Q[/"Questions to you"/]
     Q -->|"answers kept in ticket.md"| C
-    C -->|"clear"| P["Requirements → design → micro-tasks + cases"]
-    P -->|"XS / S"| S["Small-task lane<br/>dev → tester → reviewer (gate + PACKAGE)"]
-    P -->|"M / L"| K["Plan check<br/>a second reader of the ticket"]
+    C -->|"clear"| P["PM: requirements"]
+    P -->|"XS / S"| S["Small-task lane<br/>PM plans · dev → tester → reviewer (gate + PACKAGE)"]
+    P -->|"M / L"| AQ["Architect: design + plan<br/>QA: reads the ticket on its own, cases"]
+    AQ -->|"business questions, gaps"| C
+    AQ --> K["Plan check<br/>a third reader of the ticket"]
     K -->|"L, or the two readers disagree"| Y[/"You approve design and plan"/]
     K -->|"M, no open point"| L["Full lane<br/>devs ∥ FLOWS → gate → tester → PACKAGE"]
     Y --> L
@@ -419,14 +425,19 @@ flowchart TD
    nothing it read settles, is a **question for you** — the run stops before any plan, you answer in a picker
    (product decisions can go to the PO as a drafted tracker comment), the answers are kept in `ticket.md` and
    the run starts again. Everything else is an assumption it lists. A clear task is not asked about.
-3. **Requirements → design → tasks.** The plan starts with numbered requirements a flow can check, each with
-   the words of the brief it comes from. An M task adds a short design (data and what happens when it changes
-   later, neighbouring features, interfaces, decisions); an L task writes `design.md` before the plan. Then
-   micro-tasks (what + exact file, *how* only at contracts), cases with their data and expected result, and
-   coverage `R<n> → micro-tasks → cases`.
-4. **Check the plan (M/L).** A second agent reads the ticket and the plan with none of the PM's reasoning. Its
-   points go back to the PM once; if the two still disagree, you decide. An L task always shows you its design
-   and plan before the first job.
+3. **Requirements → design → tasks.** The PM writes `requirements.md`: numbered requirements a flow can check,
+   each with the words of the brief it comes from. On XS/S it also writes the micro-tasks and the few cases.
+   On M/L two more agents plan, each with its own job:
+   - `tf:architect` reads the code in depth and writes `design.md` (data and what happens when it changes
+     later, every neighbour the change can break — callers, the same data on another platform, branch, screen
+     or entry path — interfaces, decisions) and `plan.md` (micro-tasks per repo, the contract);
+   - `tf:qa` reads the ticket on its own before the requirements — a second reader of the business — reports
+     every gap back to the PM, then writes `test-plan.md`: cases with their data and expected result (limits,
+     modes, neighbours, other platforms, long and empty data, roles, lifecycle) and coverage `R<n> → micro-tasks → cases`.
+   Their business questions go to the PM, who answers from the ticket or asks you.
+4. **Check the plan (M/L).** A third agent reads the ticket and the plan with none of their reasoning. Its
+   points go back to the owner once; if the readers still disagree, you decide. An L task always shows you its
+   design and plan before the first code job.
 5. **Jobs.** The executor runs the dispatch, groups in order, jobs of one group in parallel:
    - *small-task lane (XS/S)* — the dev job → the tester with only the cases the change touches → one reviewer
      job that runs the gate checklist and, when it is clean, commits, pushes and opens the PR;

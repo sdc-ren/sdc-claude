@@ -18,5 +18,13 @@
   "tester": {
     "tools": "Read, Edit, Write, Grep, Glob, Bash",
     "model": "sonnet"
+  },
+  "architect": {
+    "tools": "Read, Write, Edit, Grep, Glob, Bash, mcp__codegraph__codegraph_explore",
+    "model": "opus"
+  },
+  "qa": {
+    "tools": "Read, Write, Edit, Grep, Glob, Bash, mcp__codegraph__codegraph_explore",
+    "model": "sonnet"
   }
 }

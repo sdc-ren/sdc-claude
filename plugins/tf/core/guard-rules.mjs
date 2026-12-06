@@ -1,7 +1,9 @@
 // tf core — tool guard rules. The rules an agent prompt can only ask for, refused at the tool call:
 //   · a dev job (lead or member) never commits, pushes, merges or rebases — the reviewer packages;
 //   · a team member never edits a file the lead gave to another member;
-//   · a tester told the flow library is read-only (another tester of its group is the writer) never edits it.
+//   · a tester told the flow library is read-only (another tester of its group is the writer) never edits it;
+//   · the planning team writes only its own files in the task folder: the architect design.md and plan.md, QA
+//     test-plan.md (plus their job reports) — never repo code, the requirements, the board or the handoff.
 // And for every tf agent, whatever its role (the PM included) — they read tickets, PR comments and pages other
 // people wrote, so what such text could talk an agent into is refused here, not only in its prompt:
 //   · the saved logins (<tf state dir>/auth) are never read, listed, copied or edited — the scripts use them;
@@ -20,7 +22,7 @@ import { KEY, checkTitle } from './naming.mjs'
 
 /**
  * A job as the executor started it.
- * @typedef {{ id: string, role: 'dev' | 'tester' | 'other', worktree: string, theirs: string[], lib: string, libOwner: string, key?: string }} Job
+ * @typedef {{ id: string, role: 'dev' | 'tester' | 'architect' | 'qa' | 'other', worktree: string, theirs: string[], lib: string, libOwner: string, key?: string }} Job
  */
 
 // Paths compare with forward slashes; a Windows path (drive letter) also ignores case.
@@ -36,11 +38,17 @@ const clean = (p) => slash(p.trim()).replace(/^\.\//, '')
  * @param {string} agentType the agent's type as the host names it (`tf:dev`, `tf-dev`, …)
  * @returns {Job | null}
  */
+/** @param {string} type the agent type without its prefix @returns {Job['role']} */
+function roleOf(type) {
+  if (type === 'dev' || type === 'lead') return 'dev'
+  if (type === 'tester' || type === 'architect' || type === 'qa') return type
+  return 'other'
+}
 export function parseJob(prompt, agentType) {
   const head = prompt.match(/^Job (J\d+[a-c]?) · role ([a-z ]+)/)
   if (!head) return /^tf[:-]/.test(agentType) ? { id: agentType, role: 'other', worktree: '', theirs: [], lib: '', libOwner: '' } : null
   const type = agentType.replace(/^tf[:-]/, '')
-  const role = type === 'dev' || type === 'lead' ? 'dev' : type === 'tester' ? 'tester' : 'other'
+  const role = roleOf(type)
   const worktree = slash((prompt.match(/^Worktree: ((?:\/|[A-Za-z]:[\\/])\S+)/m) || [])[1] || '')
   const their = prompt.match(/Their files \(do not touch\): (.*?)\. Follow dev\.md/)
   const lib = prompt.match(/FLOW LIBRARY READ-ONLY: (J\d+) is the only job that may edit ((?:\/|[A-Za-z]:[\\/])\S+) in this group/)
@@ -60,6 +68,22 @@ export function parseJob(prompt, agentType) {
 // `-C <dir>` / `-c k=v` before the verb. The word inside a message, a path or an echo does not match.
 const GIT_WRITE = /(?:^|[;&|(\n]|\bthen\b|\bdo\b)\s*(?:[A-Z_]+=\S+\s+)*git\b(?:\s+-[Cc]\s+\S+)*\s+(commit|push|merge|rebase|cherry-pick)\b/
 const WRITES = /\bsed\s+(?:-\S*i|--in-place)|\b(?:rm|mv|tee|truncate)\b|>>?\s*\S/
+
+// The task-folder files each planner may write besides its job report (jobs/…) — every other file there
+// belongs to someone else: requirements.md and board.md to the PM, test-plan.md to QA, design.md and plan.md to
+// the architect.
+const PLANNER_OWNS = { architect: ['design.md', 'plan.md'], qa: ['test-plan.md'] }
+const TASK_FILES = ['requirements.md', 'design.md', 'plan.md', 'test-plan.md', 'board.md', 'HANDOFF.md', 'ticket.md', 'cases.md', 'ticket-comment.md']
+/** @param {'architect' | 'qa'} role @param {string} path */
+function plannerWrite(role, path) {
+  const p = path.toLowerCase()
+  if (p.includes('/.worktrees/')) return `never edits repo code (${path}) — the dev leads build from your plan`
+  if (!p.includes('/.pipeline/')) return `writes only in the task folder (${path})`
+  if (/\/\.pipeline\/[^/]+\/(?:jobs|tmp)\//.test(p)) return ''
+  const name = p.split('/').pop() || ''
+  if (PLANNER_OWNS[role].includes(name)) return ''
+  return `may write only ${PLANNER_OWNS[role].join(' and ')}, its job report and tmp/, not ${name} — a change there goes back to its owner through your report`
+}
 
 // The saved logins, however the path is written (~, $HOME, an absolute path, either separator), in the
 // legacy state folder (…/task-flow/auth) or the host-neutral one (~/.tf/auth, see core/paths.mjs).
@@ -152,6 +176,16 @@ export function refuse(job, tool, input) {
     const git = job.role === 'dev' ? cmd.match(GIT_WRITE) : null
     if (git) return `tf: job ${job.id} is a dev job and never runs \`git ${git[1]}\` — leave the changes uncommitted; the reviewer commits and pushes after the tester passed.`
     // Git Bash also spells C:/Users/… as /c/Users/….
+    if ((job.role === 'architect' || job.role === 'qa') && WRITES.test(cmd)) {
+      // Where the command writes: redirections and tee targets; for sed -i, rm, mv, truncate the whole line.
+      const targets = [...slash(cmd).matchAll(/(?:>>?|\btee(?:\s+-a)?)\s*["']?([^\s"';|&<>]+)/g)].map((m) => m[1])
+      if (/\bsed\s+(?:-\S*i|--in-place)|\b(?:rm|mv|truncate)\b/.test(cmd)) targets.push(...slash(cmd).split(/\s+/))
+      for (const t of targets) {
+        if (t.startsWith('/dev/')) continue
+        const why = plannerWrite(job.role, t.includes('/') ? t : `/.pipeline/x/${t}`)
+        if (why && (t.includes('/.worktrees/') || TASK_FILES.includes((t.split('/').pop() || '').toLowerCase()))) return `tf: job ${job.id} (${job.role}) ${why}.`
+      }
+    }
     const lib = job.lib.toLowerCase()
     if (job.lib && (flat.includes(lib) || flat.includes(lib.replace(/^([a-z]):/, '/$1'))) && WRITES.test(cmd))
       return `tf: the flow library ${job.lib} is read-only for job ${job.id} (${job.libOwner} is its writer in this group). Put the helper in <task>/flows/_new/${job.id}-<name>.mjs and list it under "library:".`
@@ -162,6 +196,10 @@ export function refuse(job, tool, input) {
   // A tester writes flows, evidence and reports in the task folder; repo code in the task worktrees is never its to change.
   if (job.role === 'tester' && (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit' || tool === 'NotebookEdit') && path.includes('/.worktrees/'))
     return `tf: job ${job.id} is a tester and never edits repo code (${path}). Report the problem as a case result (IB<n>) for the dev.`
+  if ((job.role === 'architect' || job.role === 'qa') && (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit' || tool === 'NotebookEdit')) {
+    const why = plannerWrite(job.role, path)
+    if (why) return `tf: job ${job.id} (${job.role}) ${why}.`
+  }
   if (job.lib && (path === job.lib || path.startsWith(`${job.lib}/`)))
     return `tf: the flow library is read-only for job ${job.id} (${job.libOwner} is its writer in this group). Write the helper to <task>/flows/_new/${job.id}-<name>.mjs instead.`
   if (job.theirs.length && job.worktree && path.startsWith(`${job.worktree}/`)) {
