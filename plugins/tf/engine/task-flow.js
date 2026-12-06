@@ -5,7 +5,7 @@ export const meta = {
   description: 'PM-led task pipeline: PM plans and dispatches dev/tester/reviewer jobs until the task closes',
   whenToUse: 'Internal engine of /tf:build, /tf:qc, /tf:address-review, /tf:review, /tf:e2e — launched by those skills with args; do not run it directly.',
   phases: [
-    { title: 'PM', detail: 'tf:pm reads the task, writes the requirements, dispatches, reviews reports, closes' },
+    { title: 'Coordinate', detail: 'tf:pm reads the task, writes the requirements, dispatches, reviews reports, closes' },
     { title: 'Plan', detail: 'M/L tasks: tf:architect (design, plan) and tf:qa (test cases), then tf:reviewer checks the plan once' },
     { title: 'Jobs', detail: 'setup / dev (lead + members) / tester / reviewer jobs from the PM dispatch, parallel per group' },
   ],
@@ -679,10 +679,33 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
   // decision — runs on opus.
   const judging = () => !!(violation || planNotes || stuck || last.some((r) => !r.report || r.report.status !== 'done' || ['FAIL', 'NEEDS-WORK', 'BLOCK'].includes(r.report.verdict) || (r.report.blocked || []).length || isPlanner(r.job)))
   const pmModel = (turn) => (snapshot ? (violation ? 'opus' : 'sonnet') : turn === 1 || judging() ? 'opus' : 'sonnet')
+  // The run view names each PM turn after why it runs (the decision is only known after it): the first turn's
+  // start, the reports it reads, the plan-check points, a rejected decision, a stuck job.
+  const jobSpan = (ids) => {
+    const n = ids.map((x) => Number(/^J(\d+)$/.exec(x)?.[1]))
+    const run = n.length > 1 && n.every((v, i) => Number.isInteger(v) && (!i || v === n[i - 1] + 1))
+    return run ? `${ids[0]}–${ids.at(-1)}` : ids.join(', ')
+  }
+  const firstWhy = () => {
+    if (snapshot) return 'approved cases'
+    if (A.approved) return 'approved plan'
+    if (editRound) return 'your edits'
+    if (clarifyRound) return 'your answers'
+    if (A.planned) return 'resume'
+    return 'read task'
+  }
+  const turnWhy = (turn) => {
+    if (stuck) return 'stuck'
+    if (violation) return 'fix dispatch'
+    if (planNotes) return 'plan check points'
+    if (turn === 1) return firstWhy()
+    const ids = last.map((r) => r.job && r.job.id).filter(Boolean)
+    return ids.length ? `review ${jobSpan(ids)}` : 'next step'
+  }
   const planWho = round === 1 ? 'Size M/L' : 'Size L (on M this round: only when it changes the design or needs new cases)'
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (budgetLow()) return { status: 'handoff', slug, round, mode, planned: planned(), note: 'token budget low — relaunch with the same args plus planned; the PM resumes from board.md' }
-    phase('PM')
+    phase('Coordinate')
     const pmPrompt =
       `${context}\n\nPM turn ${turn}/${MAX_TURNS}. Allowed roles in this mode: ${ROLES[mode].join(', ')}.\n` +
       (turn === 1
@@ -714,7 +737,7 @@ async function taskFlow(args, { agent, parallel, phase, log, budget }) {
       (turn >= MAX_TURNS - 1 ? 'Last turns left: close or escalate now.\n' : '') +
       'Update board.md, then return your decision.'
     const model = pmModel(turn)
-    const d = await run(pmPrompt, { agentType: `${AP}pm`, model, label: `PM t${turn} (${model})`, phase: 'PM', schema: DISPATCH })
+    const d = await run(pmPrompt, { agentType: `${AP}pm`, model, label: `PM t${turn} · ${turnWhy(turn)} (${model})`, phase: 'Coordinate', schema: DISPATCH })
     if (!d) return { status: 'error', stage: `pm t${turn}`, slug }
     if (d.size) size = d.size
     log(`PM t${turn} [${d.size}] ${d.decision}: ${d.note}`)
