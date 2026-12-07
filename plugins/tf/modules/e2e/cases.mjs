@@ -195,6 +195,21 @@ export function playwrightOf(root) {
   return existsSync(p) ? p : ''
 }
 
+// UI guards policy (ui-guards.mjs) from the config `## Flows`: `- UI guards: warn|fail|off`, `- UI guard allow: A, B`,
+// `- UI language: vi` (else the `## Language` writing language, else en) → the env flow-run.mjs gives each flow.
+export function uiGuardsOf(root) {
+  const cfg = readText(configPath(root)) || ''
+  const line = (re) => ((cfg.match(re) || [])[1] || '').replace(/`/g, '').replace(/\s*\(.*$/, '').trim()
+  const mode = line(/^-\s*UI guards\s*:\s*(.+)$/im).toLowerCase()
+  const allow = line(/^-\s*UI guard allow\s*:\s*(.+)$/im)
+  const lang = line(/^-\s*UI language\s*:\s*(.+)$/im) || line(/^-\s*Writing language\s*:\s*(.+)$/im)
+  return {
+    ...(['warn', 'fail', 'off'].includes(mode) ? { UI_GUARDS: mode } : {}),
+    ...(allow ? { UI_GUARD_ALLOW: allow.split(/[,\s]+/).filter(Boolean).join(',') } : {}),
+    ...(/^[a-z]{2}\b/i.test(lang) ? { UI_LANG: lang.slice(0, 2).toLowerCase() } : {}),
+  }
+}
+
 // Targets a run may use: local, the ones saved in flows.json, the ones the workspace config `## Flows` names.
 export function knownTargets(taskDir) {
   const names = new Set(['local', ...Object.keys(flowsOf(taskDir).targets)])

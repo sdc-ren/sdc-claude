@@ -4,6 +4,52 @@ All notable changes to the `tf` plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.40.0] — 2026-12-07
+
+Aimed at the bugs QC kept sending back. In one workspace with 40 tasks, QC rounds cost about a third of all
+runs, and about a third of the QC bugs repeated an earlier one, in the same task or another. The most common
+kinds were a fix made on one screen or platform but not its sibling, raw codes or English words left in a
+Vietnamese UI, a rule enforced on create but not on edit or the API, and text squeezed or cut off.
+
+### Added
+- **UI guards on every flow screenshot** (`modules/e2e/ui-guards.mjs`). Each `shot()` scans the screen for two
+  kinds of defect, on Web and on Android, and lists them in the verdict and the flow-run result (`guards`):
+  - raw codes: `STATUS_PENDING`, `errors.notFound`, or an untranslated all-caps word in a non-English UI;
+  - text that does not fit: cut off by an ellipsis, or wrapped one word per line.
+
+  The tester judges each one: on a changed screen it is an `IB`; elsewhere it is a `finding`; if it is real
+  text of the app, the flow allows it with `allowGuard(...)`. The config `## Flows` controls them: `- UI guards:
+  warn|fail|off` (default warn), `- UI guard allow: <tokens>` and `- UI language: <code>`. To skip the scan for
+  one shot, use `shot(name, { guards: false })`; for one element, use `data-tf-guard-ignore`. On one
+  workspace's 15,000 Vietnamese UI strings the raw-code check flagged 13 tokens: brand names, which belong on
+  the allow list, and a few untranslated words.
+- **`## Surfaces` in `test-plan.md`, with a check.** Each row is one place the changed data is shown or entered,
+  per platform, and points at a case or gives a reason to skip.
+  - `node scripts/test-plan.mjs check <task>` exits 1 for any of these: no section; data listed on Web but not
+    on App, or the reverse; a row with no case; a case id that does not exist. The UI platforms come from the
+    config line `- Platforms:`, or are found from the repos.
+  - The check also warns when a rule is tested through only one write path (create but not edit, import or
+    API), unless the coverage says why one path is enough.
+  - QA runs the check before reporting. The PM runs it on XS/S and later rounds before the first dev job. The
+    plan check turns each error into a point.
+- **`knowledge.mjs surfaces <root> --terms a,b`** finds where the data lives in the code. It searches every
+  spelling of a field, enum or i18n key (camelCase, snake_case, kebab-case, UPPER_SNAKE) on each repo's base
+  branch, leaves tests out, and lists one line per file, tagged ui / i18n / api / model. The architect and QA
+  start their surface list from it.
+- **`knowledge.mjs notes <root>`** lists hand-kept notes to fix: not English, too long, duplicated, or a
+  finding open for more than 90 days. `guidelines/knowledge-notes.md` is the form agents read best: one tagged
+  English line with an id, the source and a code anchor. The orchestrator fixes the listed lines of a file
+  whenever it writes to it.
+
+### Changed
+- **QA cases:** each rule is tested on every path that writes it (create, edit, and the API directly); each
+  refusal checks the message the user sees; expected results come from the ticket and design, never from what
+  the code does now; and an assertion checks the effect, not only that the value was saved.
+
+### Fixed
+- **The ledger map dropped table rows appended after a blank line or a heading.** Notes grow by appending, so
+  in one workspace 230 of 245 findings never reached the map. Such rows now belong to the file's last table.
+
 ## [1.39.2] — 2026-12-06
 
 ### Changed

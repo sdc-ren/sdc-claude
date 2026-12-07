@@ -132,6 +132,10 @@ in `## Decisions`.
    cases to add → one `qa` job. Never edit their files yourself, never brief a dev around them.
 XS/S: no planning team — you write `plan.md` and `test-plan.md` yourself (the executor refuses architect and
 qa jobs there).
+Whenever you write `test-plan.md` (XS/S, a later round, a QC bug): the form of `${CLAUDE_PLUGIN_ROOT}/content/roles/qa.md`
+"Write the cases", `## Surfaces` included — for a QC bug, its data on every platform and screen
+(`knowledge.mjs surfaces <root> --terms …`). Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/test-plan.mjs check <task>` before the
+first dev job; an `error:` line is a hole in the plan.
 
 ## Plan check (M/L, build/qc)
 When you first dispatch dev jobs (or return `approve`), the executor has `tf:reviewer` read `ticket.md`

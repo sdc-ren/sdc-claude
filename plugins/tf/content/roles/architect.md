@@ -52,7 +52,8 @@ For every function, query, component, table, enum, label or config value the pla
   deployed branch the task ships to (develop / staging / release), another screen (list, detail, export, PDF,
   notification, email), and every path that creates it (form, wizard, import, copy/series, API, job). A rule
   changed in one of them and not the others is the most common bug QC finds; list each one and say whether it
-  changes too or why not.
+  changes too or why not. `node {{root}}/scripts/knowledge.mjs surfaces <root> --terms <field, enum, i18n key>`
+  lists the files per repo and platform to start from.
 - **Shared look** — global CSS rules, shared components and theme tokens around a UI element you change
   (a global rule can override a utility class), and long or empty text in it.
 Each neighbour becomes a regression case for QA, so be concrete: `standings (swiss) — rank cell — unchanged`.

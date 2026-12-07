@@ -189,8 +189,8 @@ export function draft(rootIn, { from = '' } = {}) {
 const STUBS = {
   'findings.md': '# Findings\n\nOne row per finding; change its status, never delete a row. Written by the orchestrator only.\n\n| ID | Date | Repo | Severity | Summary | Status | Source |\n|---|---|---|---|---|---|---|\n',
   'decisions.md': '# Decisions\n\nDecisions already taken, so nobody asks or decides them again. Written by the orchestrator only.\n\n| ID | Question | Answer | Date | Task |\n|---|---|---|---|---|\n',
-  'env-recipes.md': '# Env recipes\n\nOne line per recipe verified on this machine: `- [repo] what — how (verified <date>, task <slug>)`.\n',
-  'review-lessons.md': '# Review lessons\n\nOne line per rule learned from human PR reviews, led by its category tag (`[M1]`… guidelines/review-standard.md) and its source.\n',
+  'env-recipes.md': '# Env recipes\n\nOne line per recipe verified on this machine: `- [repo] R-<n> <what> — `<command>` (verified <date>, <task>)`.\n',
+  'review-lessons.md': '# Review lessons\n\nOne line per rule learned from human PR reviews (guidelines/knowledge-notes.md): `- [M4] [repo] L-<n> When <situation> → <do this> — <why> (src: <tasks>)`.\n',
 }
 
 // Lines for a repo's .git/info/exclude (this machine only; the project's .gitignore is not touched).

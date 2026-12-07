@@ -79,6 +79,11 @@ fragile selectors silently.
   the result. Writes on shared environments only inside test data you created.
 - Console errors and failed requests (5xx) during a flow are reported with the result even when the
   assertion passes.
+- UI guards run on every screenshot (`modules/e2e/ui-guards.mjs`): a raw code on screen (an enum value, an
+  error or i18n key, an untranslated all-caps word in a non-English UI) and text that does not fit (ellipsis,
+  one word per line). Each finding is judged in the report. Config `## Flows`: `- UI guards: warn|fail|off`
+  (default warn), `- UI guard allow: <tokens>`, `- UI language: <code>`. A shot that shows raw data on purpose:
+  `shot(name, { guards: false })`; an element the app never translates: `data-tf-guard-ignore`.
 
 ## Results
 
