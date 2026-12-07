@@ -72,6 +72,10 @@ No row for a repo → its test script from the repo `CLAUDE.md` / package file w
 - Login recipe: <path#section>.
 - Flow library: `.pipeline/_lib/` (default; shared helpers every task's flows import — login, seeding; the tester keeps its `README.md`). Other helper module flows may import: <path, or "none">.
 - Web viewport: <e.g. 1440x900>. Android: AVD `<name>`, appId `<id>`. iOS: <recipe or "out of scope">.
+- Platforms: <Web, App> (the UI platforms a test plan's `## Surfaces` must cover; found from the repos when absent).
+- UI guards: <warn | fail | off> (default warn: raw codes and cut text on a screenshot are listed for the tester to judge; fail turns them into a FAIL).
+- UI guard allow: <tokens that are real text in this app, e.g. VND, QR_CODE>.
+- UI language: <vi | en | …> (default: the writing language; untranslated all-caps words are checked when it is not en).
 
 ## Servers (`serve.mjs` starts them once per run; jobs reuse them; `end-run` stops them)
 <!-- Flows seed data through the API many times a minute: put the app's rate-limit maxima high in the task

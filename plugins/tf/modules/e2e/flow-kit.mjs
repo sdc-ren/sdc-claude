@@ -27,8 +27,12 @@
 // marks the element `at` (a Playwright locator or selector on Web, a find() selector on Android) when it fails;
 // mark(at, label) adds another marked element to the next shot; shot(name, { caption, crop }) gives the image a
 // one-line caption and asks for a close-up. flow-run.mjs draws the red boxes and labels (annotate.mjs).
+// UI guards (ui-guards.mjs): each shot() also scans the screen for raw codes (STATUS_PENDING, errors.notFound, an
+// untranslated KNOCKOUT) and text that does not fit (ellipsis, one word per line) → verdict guards[]. Config
+// `## Flows` `- UI guards: warn|fail|off`; allowGuard('CODE') in a flow for a token that is real text there;
+// shot(name, { guards: false }) for a shot that shows raw data on purpose.
 // Result: <EVD_DIR>/<case>.verdict.json  { case, status: PASS|FAIL|BLOCKED, platform, steps[], shots[], marks[],
-//         captions{}, crop[], warnings[], trace?, error }
+//         captions{}, crop[], warnings[], guards[], trace?, error }
 // Standard: <plugin>/guidelines/e2e-testing.md
 // Exit code: 0 PASS · 1 FAIL · 2 BLOCKED (environment, not the app).
 
@@ -36,6 +40,7 @@ import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { addFindings, describeFinding, guardPolicy, scanAndroid, scanWeb } from './ui-guards.mjs'
 
 export class Blocked extends Error {}
 // A failed expect() carries what to point at, so the failure screenshot marks the wrong element.
@@ -54,7 +59,11 @@ function base(caseId, platform) {
     process.exit(2)
   }
   mkdirSync(EVD, { recursive: true })
-  const v = { case: String(caseId), status: 'PASS', platform, target: env.TARGET || '', baseUrl: env.BASE_URL || '', runId: RUN, startedAt: new Date().toISOString(), steps: [], shots: [], marks: [], captions: {}, crop: [], error: '' }
+  const v = { case: String(caseId), status: 'PASS', platform, target: env.TARGET || '', baseUrl: env.BASE_URL || '', runId: RUN, startedAt: new Date().toISOString(), steps: [], shots: [], marks: [], captions: {}, crop: [], guards: [], error: '' }
+  // UI guards (ui-guards.mjs): every shot is scanned for raw codes and text that does not fit.
+  const policy = guardPolicy(env)
+  const allowed = []
+  const allowGuard = (...tokens) => { allowed.push(...tokens.flat().map(String)) }
   const t0 = Date.now()
   const uniq = (prefix = 'tf') => `${prefix}-${RUN}`
   const expect = (cond, msg, o = {}) => {
@@ -76,6 +85,9 @@ function base(caseId, platform) {
     if (err) {
       v.status = err instanceof Blocked ? 'BLOCKED' : 'FAIL'
       v.error = String(err && err.message || err).slice(0, 2000)
+    } else if (policy.mode === 'fail' && v.guards.length) {
+      v.status = 'FAIL'
+      v.error = `UI guard: ${v.guards.slice(0, 3).map(describeFinding).join('; ')}${v.guards.length > 3 ? ` (+${v.guards.length - 3})` : ''}`
     }
     v.durationMs = Date.now() - t0
     writeFileSync(join(EVD, `${v.case}.verdict.json`), JSON.stringify(v, null, 2))
@@ -94,7 +106,7 @@ function base(caseId, platform) {
     if (o.caption) v.captions[file] = String(o.caption).slice(0, 200)
     if (o.crop) v.crop.push(file)
   }
-  return { v, uniq, expect, blocked, api, finish, pending, take, noteShot }
+  return { v, uniq, expect, blocked, api, finish, pending, take, noteShot, policy, allowed, allowGuard }
 }
 
 // The failure shot of a step (or of the flow, when the error came from outside any step): the element a
@@ -225,6 +237,7 @@ export async function webFlow(caseId, fn, opts = {}) {
       const file = `${k.v.case}-${String(name).replace(/[^\w-]+/g, '_').slice(0, 60)}.png`
       const scroll = o.fullPage ? await page.evaluate(() => [window.scrollX, window.scrollY]).catch(() => null) : null
       await page.screenshot({ path: join(EVD, file), fullPage: !!o.fullPage })
+      if (o.guards !== false) addFindings(k.v.guards, await scanWeb(page, k.policy, k.allowed), file)
       k.v.shots.push(file)
       k.take(file, !!o.fullPage, scroll)
       k.noteShot(file, o)
@@ -242,7 +255,7 @@ export async function webFlow(caseId, fn, opts = {}) {
       k.v.page = file
     })
     try {
-      await fn({ page, context: b.context, step, shot, mark, waitApi, ready, gotoReady, describe: () => describePage(page), lib: env.FLOW_LIB || '', api: k.api, uniq: k.uniq, expect: k.expect, blocked: k.blocked, env })
+      await fn({ page, context: b.context, step, shot, mark, waitApi, ready, gotoReady, describe: () => describePage(page), lib: env.FLOW_LIB || '', api: k.api, uniq: k.uniq, expect: k.expect, blocked: k.blocked, allowGuard: k.allowGuard, env })
     } catch (e) {
       // Failed outside any step (an expect() after the steps): still leave a marked failure shot.
       if (!failShot && !(e instanceof Blocked)) { try { await failMark(k, markOf, e, 'end'); await shot('fail-end') } catch {} }
@@ -340,6 +353,7 @@ export async function androidFlow(caseId, fn) {
   const shot = async (name, o = {}) => {
     const file = `${k.v.case}-${String(name).replace(/[^\w-]+/g, '_').slice(0, 60)}.png`
     writeFileSync(join(EVD, file), adb('exec-out', 'screencap', '-p'))
+    if (o.guards !== false && k.policy.mode !== 'off') { try { addFindings(k.v.guards, scanAndroid(androidNodes(dump()), k.policy, k.allowed), file) } catch {} }
     k.v.shots.push(file)
     k.take(file, false, null)
     k.noteShot(file, o)
@@ -357,7 +371,7 @@ export async function androidFlow(caseId, fn) {
       try { const file = `${k.v.case}-${tag}.ui.txt`; writeFileSync(join(EVD, file), describeAndroid(dump())); k.v.page = file } catch {}
     })
     try {
-      await fn({ adb, dump, find, waitFor, tap, type, key, shot, mark, step, sleep, session, api: k.api, uniq: k.uniq, expect: k.expect, blocked: k.blocked, env })
+      await fn({ adb, dump, find, waitFor, tap, type, key, shot, mark, step, sleep, session, api: k.api, uniq: k.uniq, expect: k.expect, blocked: k.blocked, allowGuard: k.allowGuard, env })
     } catch (e) {
       if (!failShot && serial && !(e instanceof Blocked)) { try { await failMark(k, markOf, e, 'end'); await shot('fail-end') } catch {} }
       throw e

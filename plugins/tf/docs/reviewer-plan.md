@@ -22,7 +22,10 @@ point. Read `ticket.md` first and list for yourself what it asks, then read `req
    and has no case: a limit, a mode, a neighbour of the design, the same data on another platform, branch,
    screen or entry path, long or empty data, a role that opens the screen, a value changed after it was
    locked or data written before this change, a visual defect not restated as something measurable.
-**First check: find everything now.** Go through all six kinds before you report — a point held back for a
+7. **Test plan check** — run `node <PLUGIN>/scripts/test-plan.mjs check <task>`: each `error:` line (a
+   surface with no case, data listed on one platform and not the other, no `## Surfaces`) is a point → cases,
+   quoting the plan line.
+**First check: find everything now.** Go through all seven kinds before you report — a point held back for a
 later run costs the task a whole round.
 
 **Re-check** (the brief says `RE-CHECK`: the PM revised the plan after an earlier check of
@@ -31,9 +34,9 @@ this round). Read that report first, then report in two parts:
   answers it) or `open` (still missing — this keeps its number and is the only reason for NEEDS-WORK besides
   the next line).
 - `## New points` — only for ticket text added since the earlier check (a new comment, a changed criterion), a
-  requirement the plan still does not state at all (kind 1), or a repo left out (kind 2). Kinds 3–6 found now
+  requirement the plan still does not state at all (kind 1), or a repo left out (kind 2). Kinds 3–7 found now
   on text the first check already read are not raised: note them under `## Later` for the PM, verdict unaffected.
-Continue the numbering (`PP<n+1>`). Every point quotes the ticket (kinds 5 and 6: or the plan or design line): `PP<n>: "<quoted words>" — what the plan lacks — what
+Continue the numbering (`PP<n+1>`). Every point quotes the ticket (kinds 5–7: or the plan or design line): `PP<n>: "<quoted words>" — what the plan lacks — what
 to add → <owner>`, owner = the file to fix: `requirements` (PM), `design` / `plan` (architect), `cases` (QA). A point you cannot back with a quote is not a point; style, wording and implementation choices are not your business
 here. No git, no edits, do not rewrite the plan. Verdict `SHIP` when you have no point, `NEEDS-WORK`
 otherwise (it does not block: the PM fixes the plan or records why it stands, once). Report in a few lines.

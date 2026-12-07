@@ -461,7 +461,9 @@ Beyond scope, contract, conventions and tamper, the checks that human reviewers 
 |---|---|---|
 | Existing tests | dev lead, gate | The repo's own suite (config `## Checks`) is run; each failure is either caused by the change — fixed, or the gate rates it P2 — or shown to fail on the base as well. "No new unit tests" never means "do not run the old ones" |
 | Impact | gate → tester | Other users of every shared function, helper, component or query the diff changes are listed; one that no case covers becomes an `IMPACT` case the tester of that dispatch runs |
-| Limits and modes | PM, plan check | A rule with a limit gets a case at the limit and just past it; a flag one side accepts and the other rejects in some mode gets a case per mode |
+| Limits and modes | PM, plan check | A rule with a limit gets a case at the limit and just past it; a flag one side accepts and the other rejects in some mode gets a case per mode; a rule is tested through every path that writes it (create, edit, the API) and each refusal shows a real message |
+| Surfaces | QA or PM, plan check | `test-plan.md` `## Surfaces` lists every place the changed data is shown or entered, per platform, each with a case or a reason. `scripts/test-plan.mjs check` fails a plan that lists data on Web and not on App (or the reverse); `knowledge.mjs surfaces --terms …` finds the files to start from |
+| UI guards | tester | Every flow screenshot is scanned for raw codes (`STATUS_PENDING`, `errors.notFound`, an untranslated all-caps word) and text cut by an ellipsis or wrapped one word per line; the tester judges each one. Config `## Flows` `- UI guards: warn\|fail\|off` |
 | Visual fixes | tester | Before and after shots of the region the ticket names must differ, and the after state is asserted by measurement; identical shots are never a PASS |
 | Design | gate | On M/L the diff must do what the design decided; a departure nobody explained is P2 |
 | Roles and lifecycle | PM, plan check | Every role that opens the changed screen gets a case; a value changed after it was locked, a feature turned off then on, and rows written before the change get "go back" cases |
@@ -572,6 +574,7 @@ tf reads `<workspace>/.claude/task-flow.md`. Start from [docs/config-template.md
 - Playwright package: `<root>/autotest/package.json`
 - Targets: `local` = the task's ports; `dev` = https://dev.example.com
 - Web viewport: 1440x900. Android: AVD `my_avd`. iOS: out of scope.
+- UI guards: warn · UI guard allow: VND · UI language: vi
 
 ## Provisioning · Doctor · Hard rules · Close-out
 …

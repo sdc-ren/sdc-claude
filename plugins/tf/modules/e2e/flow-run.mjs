@@ -31,6 +31,8 @@
 //   Save a target from the task's servers or the workspace:  node flow-run.mjs <taskDir> --ensure-target <name>
 //   Record that flows were (re)written for the approved case version:  --mark-written <id,id>
 //   A failed web step leaves evd/<case>-fail-<step>.page.txt (`page` in the result): the real page with locators.
+//   UI guards (ui-guards.mjs, config `## Flows` `- UI guards: warn|fail|off`): `guards` in a result lists raw codes
+//   and cut text found on the case's screenshots — on warn the case keeps its status; the tester judges each one.
 //   --jobs     cases run at the same time (default 1, max 6). Keep 1 for Android (one emulator).
 //   Save a target once:  node flow-run.mjs <taskDir> --save-target local --env BASE_URL=http://localhost:3100 --env API_URL=…
 //
@@ -43,7 +45,8 @@ import { spawn, execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { rootOfTask } from '../../core/platform.mjs'
 import { commitOf } from '../task/task.mjs'
-import { playwrightOf } from './cases.mjs'
+import { playwrightOf, uiGuardsOf } from './cases.mjs'
+import { describeFinding } from './ui-guards.mjs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -191,6 +194,7 @@ mkdirSync(evd, { recursive: true })
 const runId = `${Math.floor(Date.now() / 1000).toString(36)}-${randomBytes(4).toString('hex')}`
 const childEnv = {
   ...process.env,
+  ...uiGuardsOf(rootOfTask(dir)),
   ...(manifest.targets[target] || {}),
   ...opts.env,
   FLOW_KIT: join(HERE, 'flow-kit.mjs'),
@@ -236,14 +240,15 @@ function runCase(f) {
       const shots = (v.shots || []).map((x) => x.replace(/\.png$/, '.webp'))
       // Keep what other tools recorded about the case (caseRev from --mark-written); replace only the run result.
       const prev = { ...(manifest.cases[c] || {}) }
-      for (const k of ['warnings', 'trace', 'page', 'marks', 'marked']) delete prev[k]
+      for (const k of ['warnings', 'guards', 'trace', 'page', 'marks', 'marked']) delete prev[k]
       ran[c] = { ...prev, file: `flows/${f}`, platform: v.platform || (/androidFlow/.test(readFileSync(join(flowsDir, f), 'utf8')) ? 'android' : 'web'), lastResult: v.status, lastRunAt: new Date().toISOString(), lastTarget: target, commit, flowHash: hashes[c], durationMs: v.durationMs, shots, error: v.error || '' }
       if (v.marks && v.marks.length) ran[c].marks = v.marks.map(({ label, expected, actual, step }) => ({ label, ...(expected !== undefined ? { expected } : {}), ...(actual !== undefined ? { actual } : {}), ...(step ? { step } : {}) }))
       verdicts[c] = v
       if (v.warnings && v.warnings.length) ran[c].warnings = v.warnings
+      if (v.guards && v.guards.length) ran[c].guards = v.guards
       if (v.trace) ran[c].trace = v.trace
       if (v.page) ran[c].page = `evd/${v.page}`
-      results.push({ case: c, status: v.status, error: (v.error || '').split('\n')[0], shots, ...(v.rateLimited ? { rateLimited: true } : {}), ...(v.warnings && v.warnings.length ? { warnings: v.warnings } : {}), ...(v.trace ? { trace: v.trace } : {}), ...(v.page ? { page: `evd/${v.page}` } : {}) })
+      results.push({ case: c, status: v.status, error: (v.error || '').split('\n')[0], shots, ...(v.rateLimited ? { rateLimited: true } : {}), ...(v.warnings && v.warnings.length ? { warnings: v.warnings } : {}), ...(v.guards && v.guards.length ? { guards: v.guards } : {}), ...(v.trace ? { trace: v.trace } : {}), ...(v.page ? { page: `evd/${v.page}` } : {}) })
       done()
     })
   })
@@ -296,12 +301,12 @@ manifest.cases ||= {}
 // Per case: what is on disk now (a caseRev recorded meanwhile survives), with this run's result on top.
 for (const [c, r] of Object.entries(ran)) {
   const now = { ...(manifest.cases[c] || {}) }
-  for (const k of ['warnings', 'trace', 'page', 'marks', 'marked']) delete now[k]
+  for (const k of ['warnings', 'guards', 'trace', 'page', 'marks', 'marked']) delete now[k]
   manifest.cases[c] = { ...now, ...r, ...(now.caseRev && !r.caseRev ? { caseRev: now.caseRev } : {}) }
 }
 save()
 const count = (s) => results.filter((x) => x.status === s).length
 // Default output is what the tester acts on; --verbose keeps every field (warnings, trace, marked files).
-const brief = (x) => ({ case: x.case, status: x.status, ...(x.rateLimited ? { rateLimited: true } : {}), ...(x.status !== 'PASS' ? { error: x.error } : {}), ...(x.page ? { page: x.page } : {}), ...(x.status !== 'PASS' && (x.marked || x.shots).length ? { evd: (x.marked || x.shots).slice(0, 3) } : {}), ...(x.warnings ? { warnings: x.warnings.length } : {}) })
+const brief = (x) => ({ case: x.case, status: x.status, ...(x.rateLimited ? { rateLimited: true } : {}), ...(x.status !== 'PASS' ? { error: x.error } : {}), ...(x.page ? { page: x.page } : {}), ...(x.status !== 'PASS' && (x.marked || x.shots).length ? { evd: (x.marked || x.shots).slice(0, 3) } : {}), ...(x.warnings ? { warnings: x.warnings.length } : {}), ...(x.guards ? { guards: x.guards.slice(0, 5).map((g) => `${describeFinding(g)} · ${g.shot}`).concat(x.guards.length > 5 ? [`+${x.guards.length - 5} more (--verbose)`] : []) } : {}) })
 console.log(JSON.stringify({ target, commit, requested: requested || pick.map(caseOf), missing: [], ran: results.length, pass: count('PASS'), fail: count('FAIL'), blocked: count('BLOCKED'), ...(opts._skipped ? { skipped: opts._skipped } : {}), results: opts.verbose ? results : results.map(brief) }, opts.verbose ? null : undefined, opts.verbose ? 2 : undefined))
 process.exit(results.every((x) => x.status === 'PASS') ? 0 : 1)

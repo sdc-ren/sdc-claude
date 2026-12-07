@@ -40,21 +40,27 @@ export function parseNotes(name, text) {
   const kind = KIND[name] || name
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n')
   const out = []
+  // Rows appended after a blank line or a heading still belong to the file's last table: the notes grow by
+  // appending, and a row dropped here is a finding no agent ever sees.
+  let col = null
+  const row = (line, n) => {
+    const c = cells(line)
+    const get = (k) => (col[k] !== undefined ? c[col[k]] || '' : '')
+    const summary = [get('summary'), get('answer')].filter(Boolean).join(' → ') || c.filter(Boolean).slice(1, 3).join(' · ')
+    out.push({ kind, id: get('id'), date: get('date'), repoRaw: get('repo'), severity: get('severity'), summary: one(summary), status: one(get('status'), 80), source: one(get('source'), 120), line: n })
+  }
+  const SEP = /^\s*\|[\s:|-]+\|\s*$/
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     // A table: header row, then a |---| row.
-    if (/^\s*\|/.test(l) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
-      const col = columnsOf(cells(l))
+    if (/^\s*\|/.test(l) && SEP.test(lines[i + 1] || '')) {
+      col = columnsOf(cells(l))
       let j = i + 2
-      for (; j < lines.length && /^\s*\|/.test(lines[j]); j++) {
-        const c = cells(lines[j])
-        const get = (k) => (col[k] !== undefined ? c[col[k]] || '' : '')
-        const summary = [get('summary'), get('answer')].filter(Boolean).join(' → ') || c.filter(Boolean).slice(1, 3).join(' · ')
-        out.push({ kind, id: get('id'), date: get('date'), repoRaw: get('repo'), severity: get('severity'), summary: one(summary), status: one(get('status'), 80), source: one(get('source'), 120), line: j + 1 })
-      }
+      for (; j < lines.length && /^\s*\|/.test(lines[j]); j++) if (!SEP.test(lines[j])) row(lines[j], j + 1)
       i = j - 1
       continue
     }
+    if (col && /^\s*\|.*\|\s*$/.test(l) && !SEP.test(l)) { row(l, i + 1); continue }
     // A list entry: `- [tag] [tag] text` (only top-level bullets).
     const m = l.match(/^[-*]\s+(.*)$/)
     if (m) {

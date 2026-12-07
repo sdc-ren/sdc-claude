@@ -45,10 +45,15 @@ bugs did not reproduce: keep their case, mark it `not reproduced` and do not gro
 ## 3. Write the cases
 ```
 ## Cases
-- C1 [R1] <precondition and the data it needs> → <action> → <expected result> · platform: Web|App|API · role: <who>
+- C1 [R1] <precondition and the data it needs> → <action> → <expected result> · platform: Web|App|API · role: <who> · path: create|edit|import|api|view
 ## Coverage
 - R1 → M1, M3 → C1, C2
+- R2 single path: <why one write path is enough>   (only when it is)
 - <repo> — changed | not changed: why   (every repo of the config)
+## Surfaces
+- S1 <data or rule> · Web · <screen or entry path> → C1, C3
+- S2 <data or rule> · App · <screen> → skip: <why it cannot differ>
+- none: <why>   (only when the change shows or takes no data a user sees)
 ```
 One line per case: a stable id (the ticket's case number when QC gave one), the requirement it proves, the
 data it needs (so the tester seeds it, instead of testing whatever the DB clone holds) and the expected
@@ -58,14 +63,20 @@ no case, or a repo with no line, is a hole: fill it or say why under the case li
 Size the list to the change: a text or spacing change needs one case and none of the checklist below. For
 everything else, walk the checklist — each item is a kind of bug QC and human reviewers keep finding:
 1. *Limits* — a rule with a number or an order (`<= 15'`, max length, "after", 0 of something): a case at the
-   limit, one just past it, and the empty / zero input.
+   limit, one just past it, and the empty / zero input. Each rule through every path that writes it — create,
+   edit, the API called directly (a rule only the UI enforces is a silent accept) — and each refusal checks the
+   message the user sees (no raw key, no generic error).
 2. *Modes* — a flag, field or control accepted in one mode and rejected in another (draft, another sport, a
    role, walkover): one case per mode, through the UI when the UI sends it — FE and BE must agree.
 3. *Neighbours* — every neighbour in `design.md`: one regression case with the same input as before
    (`RG3 — basketball 90/15 still gets 60' slots`).
 4. *Every place the same data shows or is entered* — each platform (Web / App), each branch the task ships to
-   (develop / staging), each screen that shows the value (list, detail, export, PDF, notification) and each
-   path that creates it (form, wizard, import, copy/series, API): one case each, or one line why it cannot differ.
+   (develop / staging), each screen that shows the value (list, detail, compact card, export, PDF,
+   notification) and each path that creates it (form, wizard, import, copy/series, API) — one `## Surfaces`
+   row each, pointing at a case or `skip: <why>`. Start from the code: `node ${CLAUDE_PLUGIN_ROOT}/scripts/knowledge.mjs
+   surfaces <root> --terms <field names, enum values, i18n keys of the change>` lists every ui/i18n file per
+   repo. Missing a sibling surface (fixed on Web, not on App; full table, not the compact card) is the bug QC
+   reports most.
 5. *Real data* — long names and long text (two lines, overflow, ellipsis), empty and missing values, many
    rows, ties and equal values, special characters; existing rows written before this change (legacy,
    migrated, `NULL`).
@@ -78,6 +89,11 @@ everything else, walk the checklist — each item is a kind of bug QC and human 
    relative to what, how far off); the case shoots before and after.
 A security-sensitive change (auth, roles, permissions, locks, money, audit, migrations) also gets a check that
 its audit row has who, before, after and reason.
+**Expected results come from the ticket and the design, never from what the code does now** (a 401 written
+because the API returns 401 hides the bug). Assert the effect, not the save: an order that is *used* in the
+standings, not only stored.
+Before you report: `node ${CLAUDE_PLUGIN_ROOT}/scripts/test-plan.mjs check <task>` — fix every `error:` line; answer each
+`warn:` with a case or a `single path` line.
 
 ## Report
 Terse `key: value` lines in `jobs/<id>-qa-all.md`: cases written (new / kept), requirements without a case,

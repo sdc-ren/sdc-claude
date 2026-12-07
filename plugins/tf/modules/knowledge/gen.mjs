@@ -16,6 +16,8 @@ import { knowledgeOf, readConfig } from '../../core/config.mjs'
 import { PLUGIN_ROOT, isMain } from '../../core/main.mjs'
 import { detect } from './detect.mjs'
 import { diffCli } from './diff.mjs'
+import { notesCli } from './notes.mjs'
+import { surfacesCli } from './surfaces.mjs'
 import contracts from './providers/contracts.mjs'
 import e2e from './providers/e2e.mjs'
 import erd from './providers/erd.mjs'
@@ -174,6 +176,10 @@ if (isMain(import.meta.url, 'scripts/knowledge.mjs')) {
       if (rest.includes('--stale') && !stale.length) { console.log('knowledge: every map is up to date'); process.exit(0) }
       const r = generate(root, { only, force: rest.includes('--force'), out: flag('out') || '' })
       console.log(`knowledge: wrote ${r.written.length} files in ${posix(relative(resolve(root), r.dir)) || '.'}/${r.removed.length ? `, removed ${r.removed.length}` : ''}`)
+    } else if (cmd === 'notes') {
+      process.exit(notesCli(root, { max: Number(flag('max')) || 40, strict: rest.includes('--strict') }))
+    } else if (cmd === 'surfaces') {
+      process.exit(surfacesCli(root, flag('terms'), flag('max')))
     } else if (cmd === 'diff') {
       if (!flag('task')) { console.error('knowledge diff: --task <SLUG> is required'); process.exit(2) }
       process.exit(diffCli(root, flag('task'), flag('out') || ''))
@@ -184,7 +190,7 @@ if (isMain(import.meta.url, 'scripts/knowledge.mjs')) {
       console.log(`refresh: node ${posix(join(PLUGIN_ROOT, 'scripts', 'knowledge.mjs'))} gen ${root} --only ${r.stale.map((s) => s.map).join(',')}`)
       process.exit(1)
     } else {
-      console.error('usage: knowledge.mjs gen <root> [--only a,b | --stale] [--force] [--out <dir>] | check <root> [--out <dir>] | diff <root> --task <SLUG> [--out <file>]')
+      console.error('usage: knowledge.mjs gen <root> [--only a,b | --stale] [--force] [--out <dir>] | check <root> [--out <dir>] | diff <root> --task <SLUG> [--out <file>] | surfaces <root> --terms a,b [--max n] | notes <root> [--max n] [--strict]')
       process.exit(2)
     }
   } catch (e) {

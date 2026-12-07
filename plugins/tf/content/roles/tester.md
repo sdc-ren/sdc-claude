@@ -196,6 +196,11 @@ verdict FAIL by itself — say so in the summary and let the PM decide.
 | `flow-broken` / `test-data` | your flow or its data was wrong (a selector the plan moved on purpose, a bad seed) — fix it and re-run; not an app bug; listed so the PM sees the cost |
 | `unconfirmed` | seen once, not proven to be the app (see "Before you report an `IB`") |
 Keep IB ids stable across rounds (read board.md).
+**UI guards** — `guards` in a flow-run result: a raw code (`STATUS_PENDING`, `errors.notFound`, an untranslated
+`KNOCKOUT`) or text that does not fit (ellipsis, one word per line) on a screenshot of the case. Judge every
+one, whatever the case is about: on a screen the task changed → `IB` (QC reports exactly these); elsewhere →
+`finding`; real text of the app (a brand, a unit) → `allowGuard('<token>')` in the flow and name it in the
+report so the user can add it to the config's `UI guard allow`. Never leave one unjudged.
 
 ## Evidence and report
 Screenshots and verdicts land in `<task>/evd/` (WebP via the runner). API/DB-only cases: save output as

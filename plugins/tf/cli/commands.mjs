@@ -21,6 +21,7 @@ export const COMMANDS = {
   browser: 'modules/browser/browser.mjs',
   // e2e: cases, flows, evidence
   cases: 'modules/e2e/cases.mjs',
+  'test-plan': 'modules/e2e/test-plan.mjs',
   'flow-run': 'modules/e2e/flow-run.mjs',
   'flow-peek': 'modules/e2e/flow-peek.mjs',
   annotate: 'modules/e2e/annotate.mjs',
